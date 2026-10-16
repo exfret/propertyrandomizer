@@ -1891,6 +1891,29 @@ timeline.run = function(params)
         }
     end
 
+    -- Route prerequisites are added after other technologies have used the discovery.
+    -- Their original timeline ranks can still fit even if they now depend on it;
+    -- follow the actual planned prerequisites before adding that reverse edge.
+    local function depends_on(key, target)
+        local pending = { key }
+        local seen = {}
+        while #pending > 0 do
+            local current = table.remove(pending)
+            if current == target then
+                return true
+            end
+            if seen[current] == nil then
+                seen[current] = true
+                local unit = unit_of_key[current]
+                local info = unit or kept_in[gutils.deconstruct(current).name]
+                for _, pre in pairs(info ~= nil and info.prereqs.keys or {}) do
+                    table.insert(pending, pre)
+                end
+            end
+        end
+        return false
+    end
+
     -- The route to a room its kept discovery came before: once the room is reached, the technologies on the way there become the discovery's prerequisites (user's issue 6, 2026-10-12: the route to a planet, like thrusters, is its discovery's prerequisite, not every recipe's made there)
     -- Each is taken only while the discovery still comes before its first use (the deadline), before the room, and keeps every context it had: the room's own recipes come after the room, so they take it as it is then
     local function add_route(tech_name, room, route_rank)
@@ -1944,7 +1967,8 @@ timeline.run = function(params)
             if info.prereqs.reason[key] == nil and key ~= tech_key then
                 table.insert(keys, key)
                 local trial = evaluate(prereq_summaries(keys), info.own_research)
-                local ok = trial.P ~= nil and trial.P < p_deadline
+                local cyclic = depends_on(key, tech_key)
+                local ok = not cyclic and trial.P ~= nil and trial.P < p_deadline
                 for num, _ in pairs(handle.summary.I) do
                     ok = ok and trial.I[num] ~= nil and trial.I[num] < i_deadline(num)
                 end
@@ -1960,6 +1984,9 @@ timeline.run = function(params)
                     counts.route_left_out = counts.route_left_out + 1
                     if timeline.route_refusals ~= nil then
                         local why = {}
+                        if cyclic then
+                            table.insert(why, "already depends on the discovery")
+                        end
                         if trial.P == nil or trial.P >= p_deadline then
                             table.insert(why, "P " .. tostring(trial.P) .. " vs " .. tostring(p_deadline) .. (p_deadline < route_rank and " (used)" or " (the room)"))
                         end
