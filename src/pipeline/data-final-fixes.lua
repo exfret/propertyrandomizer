@@ -697,7 +697,7 @@ if old_logic_packs_before ~= nil then
     log("OLDLOGICCHECK science packs reachable " .. num_kept .. " of " .. num_total .. (#lost_packs > 0 and ("; lost " .. table.concat(lost_packs, ", ")) or ""))
 end
 -- What planetary changes kept, checked against the game before them (PLANETCHECK final): what's still lost fails the check like a lost mechanic context, and the randomizer panel says so
-if config.planetary and not planetary.check_final(new_logic.graph) then
+if config.planetary and not planetary.check_final(new_logic.graph, final_complex_sort_info) then
     final_check_ok = false
 end
 

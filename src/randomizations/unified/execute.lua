@@ -445,9 +445,9 @@ local function attempt(options)
 
     local pool_graph
     local sort_for_pool
-    if USE_PROMOTION and not do_first_pass then
-        -- Promotion reconnects native fallbacks and ranks them itself.
-        -- Without identity matching, the claiming sort is already the required reachability baseline.
+    if USE_PROMOTION and (not do_first_pass or not SKELETON_STATS) then
+        -- First pass supplies the pool sort below, so only skeleton diagnostics need the earlier pool graph.
+        -- Without first pass, promotion reconnects native fallbacks and ranks them itself, using claiming as its baseline.
         sort_for_pool = sort_for_claiming
     else
         pool_graph = table.deepcopy(cut_graph)
@@ -532,8 +532,9 @@ local function attempt(options)
             end
         end
 
-        local spoofed_graph_to_pass = table.deepcopy(spoofed_graph)
-        local subdiv_graph_to_pass = table.deepcopy(subdiv_graph)
+        -- These graphs are released below, so first pass takes ownership of them.
+        local spoofed_graph_to_pass = spoofed_graph
+        local subdiv_graph_to_pass = subdiv_graph
         -- Heads that start detached (like friendly biters') are only there to be claimed, so first pass can't count on them, as the pool graph and promotion don't
         gutils.detach_starting_heads(spoofed_graph_to_pass)
         item_craft.discard_options(spoofed_graph_to_pass)

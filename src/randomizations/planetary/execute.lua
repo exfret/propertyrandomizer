@@ -1620,17 +1620,21 @@ end
 -- Checks the finished game (graph, after all randomization) against the game before planetary changes, with the same rules as each stage's own check (PLANETCHECK final)
 -- Those goals are what the changes promised to keep, so whatever is still lost fails the check (returns false) and is warned about in the randomizer panel after retrying attempts that lost some (planetary.check_attempt)
 -- Later randomization doesn't protect everything the stages kept (like rocket building's isolatability on a planet), and the stages after unified's attempts aren't retried, so this can fail even when every attempt passed
-planetary.check_final = function(graph)
+planetary.check_final = function(graph, sort_info)
     if planetary.before == nil then
         return true
     end
-    local after = {
-        graph = graph,
+    -- The final mechanic check already sorted this graph; reuse it when it has the planetary goals' contexts.
+    if sort_info == nil or sort_info.complex ~= true or sort_info.home_sets ~= planetary_check.home_sets then
         sort_info = top.sort(graph, nil, nil, {
             complex_contexts = true,
             home_contexts = true,
             home_sets = planetary_check.home_sets,
-        }),
+        })
+    end
+    local after = {
+        graph = graph,
+        sort_info = sort_info,
     }
     local passes, failures = planetary_check.required(planetary.before.sort, after, planetary.before.variants_of, false, "PLANETCHECK final")
     if passes then

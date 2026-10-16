@@ -375,7 +375,25 @@ promotion.new = function(params)
 
     -- Earliest such pebble, or nil
     local function pre_ind(pre, context)
-        return pre_inds(pre, context)[1]
+        local context_inds = nci[pre.key]
+        if context_inds == nil then
+            return nil
+        end
+        local edge = pre
+        if pre.edge_key ~= nil then
+            edge = graph.edges[pre.edge_key]
+        end
+        if not complex or edge == nil or (edge.abilities == nil and top.edge_keeps_context(sort_info, edge, context)) then
+            return context_inds[context]
+        end
+        local earliest
+        for _, source in pairs(top.edge_source_contexts(sort_info, edge, context)) do
+            local ind = context_inds[source]
+            if ind ~= nil and (earliest == nil or ind < earliest) then
+                earliest = ind
+            end
+        end
+        return earliest
     end
 
     -- Rank of a node's own pebble in context (for heads, which have no edge abilities)
