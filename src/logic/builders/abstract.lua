@@ -403,7 +403,11 @@ function abstract.build(lu, extra_params)
 
     for layers_key, tiles_in_group in pairs(lu.tile_collision_groups) do
         ----------------------------------------
-        add_node("tile-collision-group", "OR", nil, layers_key, { mechanic = true })
+        add_node("tile-collision-group", "OR", nil, layers_key, {
+            mechanic = true,
+            -- Internal mask groups change identity when placement adds terrain families and entity-only aliases.
+            planetary_feature = config.planetary_biome_placement and "biome-placement" or nil,
+        })
         ----------------------------------------
         -- Can we access a tile in this collision group?
         -- OR over all tiles that share these collision layers.
@@ -421,7 +425,11 @@ function abstract.build(lu, extra_params)
 
     for layers_key, layers in pairs(lu.entity_collision_group_to_layers) do
         ----------------------------------------
-        add_node("entity-collision-group", "OR", nil, layers_key, { mechanic = true })
+        add_node("entity-collision-group", "OR", nil, layers_key, {
+            mechanic = true,
+            -- Internal mask groups change identity when placement adds terrain families and entity-only aliases.
+            planetary_feature = config.planetary_biome_placement and "biome-placement" or nil,
+        })
         ----------------------------------------
 
         for tile_layers_key, tile_layers in pairs(lu.tile_collision_group_to_layers) do
