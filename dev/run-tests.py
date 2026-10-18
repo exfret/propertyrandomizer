@@ -40,11 +40,14 @@
 #     --dir PATH                     test a mod folder outside git, like the release prepare-release.sh builds
 #     --seed-offset N                shift every seed, to try the same configs on other seeds
 #     --profile                      sample the Lua stack while each map is created (dev/profiler-mod in Instrument Mode) and write where the time went to profile.txt in its log folder (dev/profile-report.py); loads run a little slower
+#     --profile-interval N            instructions between stack/line/program-counter samples (default 100000)
+#     --profile-memory                also measure Lua memory, bounded allocation windows and live memory (implies --profile; changes collection timing)
 #     --settings-file FILE            replay this mod's startup settings and seed from a saved mod-settings.dat, without test pins or generated configs; requires --modset
 #     --dump-data                    also dump each run's data.raw (Factorio's --dump-data, one more load) to data-raw-dump.json in its log folder, and print its SHA-256, to check that two versions build the same game
 
 import argparse
 import concurrent.futures
+import csv
 import ctypes
 import ctypes.util
 import fcntl
@@ -470,6 +473,12 @@ class Processes:
                         return "stopped"
                     self.running.add(proc)
                 start = time.monotonic()  # Slot wait and test setup are not game runtime.
+                sampling_done = threading.Event()
+                sampler = None
+                if "--instrument-mod" in args:
+                    sampler = threading.Thread(target=sample_process_memory,
+                                               args=(proc, os.path.splitext(log_path)[0] + "-memory.csv", sampling_done), daemon=True)
+                    sampler.start()
                 try:
                     return proc.wait(timeout=TIMEOUT_SECONDS)
                 except subprocess.TimeoutExpired:
@@ -478,6 +487,9 @@ class Processes:
                     return "timeout after " + str(TIMEOUT_SECONDS // 60) + " minutes"
                 finally:
                     self.seconds[log_path] = time.monotonic() - start
+                    sampling_done.set()
+                    if sampler is not None:
+                        sampler.join(timeout=5)
                     with self.lock:
                         self.running.discard(proc)
 
@@ -486,6 +498,28 @@ class Processes:
             self.stopping = True
             for proc in self.running:
                 proc.kill()
+
+
+def sample_process_memory(proc, path, done):
+    """Sample only this run's child; OS memory is separate from the instrumented Lua heap."""
+    start = time.monotonic()
+    tick = 0
+    with open(path, "w") as f:
+        writer = csv.writer(f)
+        writer.writerow(["seconds", "pid", "rss_kb", "footprint_kb"])
+        while proc.poll() is None and not done.is_set():
+            result = subprocess.run(["ps", "-o", "rss=", "-p", str(proc.pid)], capture_output=True, text=True)
+            rss = result.stdout.strip()
+            footprint = ""
+            if sys.platform == "darwin" and tick % 10 == 0:
+                result = subprocess.run(["top", "-l", "1", "-pid", str(proc.pid), "-stats", "pid,mem"], capture_output=True, text=True)
+                match = re.search(r"^\s*" + str(proc.pid) + r"\s+([\d.]+)([BKMGT])", result.stdout, re.MULTILINE)
+                if match:
+                    footprint = float(match.group(1)) * {"B": 1 / 1024, "K": 1, "M": 1024, "G": 1048576, "T": 1073741824}[match.group(2)]
+            writer.writerow([round(time.monotonic() - start, 3), proc.pid, rss, footprint])
+            f.flush()
+            tick += 1
+            done.wait(1)
 
 
 def libc_clonefile():
@@ -1183,9 +1217,15 @@ def main(argv):
     parser.add_argument("--dir", help="test this mod folder instead of the working tree")
     parser.add_argument("--seed-offset", type=int, default=0, help="shift every seed")
     parser.add_argument("--profile", action="store_true", help="sample the Lua stack while each map is created, and write profile.txt in its log folder")
+    parser.add_argument("--profile-interval", type=int, default=100000, help="Lua instructions per stack/line/program-counter sample")
+    parser.add_argument("--profile-memory", action="store_true", help="also measure Lua memory and allocations (implies --profile; changes garbage collection timing)")
     parser.add_argument("--settings-file", help="replay saved randomizer startup settings and seed from mod-settings.dat, without test pins; requires --modset")
     parser.add_argument("--dump-data", action="store_true", help="also dump each run's data.raw to data-raw-dump.json in its log folder and print its SHA-256")
     args = parser.parse_args(argv)
+    if args.profile_interval < 1:
+        parser.error("--profile-interval must be positive")
+    if args.profile_memory:
+        args.profile = True
     if any(not math.isfinite(value) or value < 0 for value in (args.timing_percent, args.timing_instructions)):
         parser.error("timing thresholds must be finite and nonnegative")
     if args.baseline_ref and (args.profile or args.dump_data):
@@ -1232,6 +1272,9 @@ def main(argv):
     shutil.copytree(helper_source, os.path.join(root, HELPER_NAME))
     if args.profile:
         shutil.copytree(PROFILER_MOD, os.path.join(root, PROFILER_NAME))
+        with open(os.path.join(root, PROFILER_NAME, "profile-config.lua"), "w") as f:
+            f.write("return { interval = " + str(args.profile_interval) + ", memory = " + ("true" if args.profile_memory else "false")
+                    + ", window_every = 997, window_samples = 73, window_limit_kb = 32768, collect_every = 10000 }\n")
     settings = load_settings(snapshot_dir)
     plan = Plan(settings, test_file, args.seed_offset, args.settings_file)
     unknown = [suite for suite in suites if suite not in set(config.suite for config in plan.configs)]

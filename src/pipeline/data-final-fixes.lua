@@ -347,6 +347,7 @@ local function ship_for_goals(num_lost, failures, sort_info)
     return num_lost
 end
 for i = 1, (unified.has_handlers and config.unified_num_retries) or 0 do
+    log("PROFILE unified attempt " .. i)
     unified_info = unified.execute({
         -- The initial check just built this world. Later attempts rebuild after restoring prototypes.
         starting_graph = i == 1 and new_logic.graph or nil,
@@ -661,7 +662,9 @@ do_overrides_postfixes()
 -- A rebuild costs as much as a whole logic check, and one right after unified randomization repeated this one's work; number randomization now changes the costs of the techs being replaced, which each recipe's tech then copies (with the recipes of one tech sharing its change)
 -- What the rebuild's own check can't keep goes to the final check below, so a player is warned in the panel; unified attempts can't retry it
 if config.tech_tree_rebuild == true then
+    log("PROFILE tech tree rebuild")
     randomizations.rebuild_tech_tree()
+    log("PROFILE after tech tree rebuild")
 end
 
 -- Final check for completability
