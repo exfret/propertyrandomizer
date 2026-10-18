@@ -1,0 +1,51 @@
+{
+  "description": "Reuse propertyrandomizer Claude guards with Codex inputs; see AGENTS.md for human approval limitations.",
+  "hooks": {
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"$(git rev-parse --show-toplevel)/dev/codex-hooks.py\"",
+            "timeout": 300
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"$(git rev-parse --show-toplevel)/dev/codex-hooks.py\"",
+            "timeout": 300
+          }
+        ],
+        "matcher": "^(Bash|apply_patch|Write|Edit|MultiEdit|NotebookEdit|exec_command|shell|shell_command)$"
+      }
+    ],
+    "PostToolUse": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"$(git rev-parse --show-toplevel)/dev/codex-hooks.py\"",
+            "timeout": 300
+          }
+        ],
+        "matcher": "^(Bash|apply_patch|Write|Edit|MultiEdit|NotebookEdit|exec_command|shell|shell_command)$"
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"$(git rev-parse --show-toplevel)/dev/codex-hooks.py\"",
+            "timeout": 300
+          }
+        ]
+      }
+    ]
+  }
+}
