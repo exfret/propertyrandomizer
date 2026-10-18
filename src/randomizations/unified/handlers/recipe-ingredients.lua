@@ -1,4 +1,4 @@
--- Preserve costs in the original recipe's local production tier, or its import-enabled tier when imports are needed.
+-- Preserve regional costs with staged global import quotes plus rocket freight.
 
 local constants = require("src/config/constants")
 local logic = require("src/logic/init")
@@ -32,7 +32,7 @@ local FLUID_SLOT_TYPE = "recipe-shape-fluid-slot"
 -- Kept uses contribute pool entries through shared terminal bases, without head/destination nodes.
 local kept_spots
 
--- Reprice imports lazily once per batch of recipe decisions. Local costs still update after every recipe (including its generated reverse recipes).
+-- Refresh shared global import quotes lazily once per batch; regional recipes update after every decision, including regenerated reverse recipes.
 local IMPORT_BATCH_SIZE = 16
 
 local recipe_ingredients = {}
@@ -399,7 +399,9 @@ recipe_ingredients.custom_prereq_search = function(params)
     -- So the search fills each slot by the identity's form (the candidate's form field, see search_for_ings), and the game's fluid count never exceeds what the model's category serves: the recipe's own fluid counts plus first pass's on it, which the recipe-category handler checks
     -- Without this (seen on base seed 4, 2026-09-30), early hand-crafted recipes took heavy oil at copper plate's position as an item and lost hand crafting in the game
     local identity_form = {}
-    if do_first_pass and config.item_fluids and params.split_graph ~= nil then
+    local import_items = {}
+    local import_materials = {}
+    if do_first_pass and params.split_graph ~= nil then
         for trav_key, slot_key in pairs(trav_to_slot) do
             local slot_node = params.split_graph.nodes[slot_key]
             local trav_node = params.split_graph.nodes[trav_key]
@@ -407,7 +409,11 @@ recipe_ingredients.custom_prereq_search = function(params)
                 local position = item_fluid.material_of_node(params.split_graph, slot_node)
                 local identity = item_fluid.material_of_node(params.split_graph, trav_node)
                 if position ~= nil and identity ~= nil then
-                    identity_form[key(position)] = identity.type
+                    if config.item_fluids == true then
+                        identity_form[key(position)] = identity.type
+                    end
+                    import_items[flow_cost.get_prot_id(position)] = identity.type == "item" and item_fluid.prot(identity) or false
+                    import_materials[flow_cost.get_prot_id(position)] = identity
                 end
             end
         end
@@ -508,13 +514,14 @@ recipe_ingredients.custom_prereq_search = function(params)
             judged_contexts[context_costs.judging_context(rooms, slot_node.name) or rooms.starting_context] = true
         end
     end
-    -- Original prices stay fixed across retries and supply initial quotes for imports whose source recipes have not been processed.
+    -- Complete original regional prices stay fixed across retries as the existing budget and candidate fallback.
     local full_sets = context_costs.set_views(context_costs.game_set(rooms, major_raw_resources), major_raw_resources)
     local function staged_sets(set_params)
         set_params.batch_imports = true
         set_params.track_resources = major_raw_resources
         set_params.updated_contexts = judged_contexts
-        set_params.imports_from = full_sets.set
+        set_params.global_imports = true
+        set_params.item_weights = lu.weight
         return context_costs.set_views(context_costs.new_set(rooms, set_params), major_raw_resources)
     end
     local vanilla_sets = staged_sets({
@@ -522,14 +529,14 @@ recipe_ingredients.custom_prereq_search = function(params)
         use_data = false,
         item_recipe_maps = original_item_recipe_maps,
         recipe_prototypes = original_world.recipes,
-        dynamic_imports = true,
     })
     local randomized_sets = staged_sets({
         ing_overrides = dependent_to_new_ings,
         use_data = false,
         item_recipe_maps = randomized_item_recipe_maps,
         recipe_prototypes = staged_world.recipes,
-        dynamic_imports = true,
+        import_items = import_items,
+        import_materials = import_materials,
     })
     local function update_staged(world, maps, sets, overrides, recipe_name)
         local updated_recipes = world.update(recipe_name)
@@ -668,13 +675,10 @@ recipe_ingredients.custom_prereq_search = function(params)
             assert(slot_recipe ~= nil)
             log("Old context: " .. slot_node.name)
 
-            -- Use one production tier for both sides of the comparison in the slot recipe's room.
+            -- Use the same regional production network with freight for both sides of the comparison.
             local context = context_costs.judging_context(rooms, slot_recipe.name) or rooms.starting_context
-            -- Without a vanilla cost for the slot's recipe there's nothing to compare ingredients against, so it keeps the slot's ingredients like after a failed search
-            local tier_name = "local"
-            if recipe_cost_in(full_sets.aggregate(context, tier_name), slot_recipe) == nil then
-                tier_name = "full"
-            end
+            -- Without an original regional price the recipe keeps its slot's ingredients like after a failed search.
+            local tier_name = "full"
             -- Preserve the staged reference. The full game's quote is only the existing fallback
             -- when this processing order reaches a slot before the recipes making its ingredients.
             local slot_is_staged = recipe_cost_in(vanilla_sets.aggregate(context, tier_name), slot_recipe) ~= nil
@@ -1130,6 +1134,8 @@ recipe_ingredients.custom_prereq_search = function(params)
     end
 
     log(string.format("RECIPESTATS recipes=%d mean_valid_prereqs=%.1f changed_ings=%d/%d", num_processed, total_valid_prereqs / math.max(num_processed, 1), num_changed_ings, num_ings))
+    log("IMPORTPRICING staged-original: global updates=" .. vanilla_sets.set.global_source.updates .. "; regional solves=" .. vanilla_sets.set.regional_solves)
+    log("IMPORTPRICING staged-randomized: global updates=" .. randomized_sets.set.global_source.updates .. "; regional solves=" .. randomized_sets.set.regional_solves)
     do
         local judged = {}
         for context, _ in pairs(judged_contexts) do

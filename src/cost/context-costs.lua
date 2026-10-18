@@ -1,9 +1,6 @@
--- Recipe costs per context (room), so a route that only exists elsewhere doesn't set a room's costs (like space crushing making Nauvis iron ore cheap)
--- Each room prices with its own raw sources (the logic graph's prices there, src/cost/graph-cost.lua) and the recipes available there, as the context sort finds them
--- Two tiers per room: local (nothing brought in) and full (with imports: what the room has but doesn't make, at their home room's cost)
--- A material's home is the room the sort first reaches it in. There its cost is the local one when there is one, so imports never undercut it (like scrap shipped to Nauvis cheapening circuits)
--- Elsewhere it costs the lesser of the local cost and the home's, so an odd local route can't make it dearer than bringing it in (like Aquilo making iron plates the long way)
--- src/cost/flow-cost.lua does the pricing: it treats a recipe missing from its ingredient overrides as unavailable, so each room gets a view of the overrides with only its recipes
+-- Regional recipe costs use local production and staged global import quotes with rocket freight.
+-- The older two-tier pricing interface remains available to callers without rocket_imports.
+-- Availability and automatability come from the reachability model independently of price.
 
 local gutils = require("src/lib/graph/graph-utils")
 local constants = require("src/config/constants")
@@ -11,6 +8,8 @@ local graph_cost = require("src/cost/graph-cost-core")
 local flow_cost = require("src/cost/flow-cost")
 local cutils = require("src/cost/cost-utils")
 local dutils = require("src/prototypes/data-utils")
+local global_imports = require("src/cost/global-imports")
+local item_fluid = require("src/randomizations/unified/item-fluid")
 
 local ctx = require("src/logic/contexts/contexts")
 
@@ -95,7 +94,7 @@ end
 --   automatable[context][material id]: whether the room can have it automatably (the automatable argument, optional)
 -- The game's own costs are priced here too, tracking track_resources (optional, a list of raw resource ids), and kept for context_costs.game_set
 -- automatable (optional): room --> material id --> true for what a sort with complex contexts reaches automatably there (graph_cost.automatable_by_room), for callers checking ingredient eligibility independently of price
-context_costs.build = function(graph, sort_info, prices, starting_context, contexts, slot, track_resources, automatable)
+context_costs.build = function(graph, sort_info, prices, starting_context, contexts, slot, track_resources, automatable, rocket_imports, item_weights)
     local info = {
         contexts = sorted_keys(contexts),
         starting_context = starting_context,
@@ -108,6 +107,10 @@ context_costs.build = function(graph, sort_info, prices, starting_context, conte
         raw_costs = {},
         recipe_first_context = {},
         material_home = {},
+        importable = {},
+        rocket_imports = rocket_imports == true,
+        fluid_containers = item_fluid.fluid_containers(data.raw.recipe),
+        item_weights = item_weights,
     }
     for _, context in pairs(info.contexts) do
         info.recipe_available[context] = {}
@@ -115,6 +118,7 @@ context_costs.build = function(graph, sort_info, prices, starting_context, conte
         info.local_raw[context] = {}
         info.graph_costs[context] = {}
         info.import_from[context] = {}
+        info.importable[context] = {}
     end
     for recipe_name, _ in pairs(data.raw.recipe) do
         local node_key = gutils.key("recipe", recipe_name)
@@ -155,10 +159,24 @@ context_costs.build = function(graph, sort_info, prices, starting_context, conte
                 end
             end
             info.raw_costs[id] = cost
+            -- Delivery witnesses gate physical imports independently of their quote.
+            for sort_context, _ in pairs(sort_info.node_to_context_inds[gutils.key("item-deliver", node.name)] or {}) do
+                local context = node.type == "item" and context_room(sort_context) or nil
+                if context ~= nil and info.importable[context] ~= nil then
+                    info.importable[context][id] = true
+                end
+            end
         end
     end
 
-    -- Pricing the game's own costs finds where imports come from (info.import_from)
+    for _, container in pairs(info.fluid_containers) do
+        for _, context in pairs(info.contexts) do
+            if info.importable[context]["item-" .. container.filled] ~= nil and info.recipe_available[context][container.empty] ~= nil then
+                info.importable[context]["fluid-" .. container.held] = true
+            end
+        end
+    end
+    -- The game's complete pricing supplies fallback quotes for the staged reference.
     context_costs.game_set(info, track_resources or {})
     return info
 end
@@ -232,6 +250,14 @@ context_costs.new_set = function(info, params)
         views = {},
         resource_views = {},
     }, Set)
+    if params.global_imports == true then
+        set.global_source = global_imports.new(info, params)
+        for _, context in pairs(info.contexts) do
+            set.tiers[context] = {}
+        end
+        set:refresh_global_imports()
+        return set
+    end
     for _, context in pairs(info.contexts) do
         set.tiers[context] = {
             ["local"] = flow_cost.determine_recipe_item_cost(room_seeds(info, context), constants.cost_params.time, constants.cost_params.complexity, set:extra(context)),
@@ -303,6 +329,7 @@ context_costs.game_set = function(info, track_resources)
             item_recipe_maps = flow_cost.construct_item_recipe_maps(),
             track_resources = track_resources,
             find_sources = info.sources_found == nil,
+            global_imports = info.rocket_imports,
         })
         info.sources_found = true
     end
@@ -318,6 +345,61 @@ function Set:extra(context)
         recipe_prototypes = self.params.recipe_prototypes,
         track_resources = self.params.track_resources,
     }
+end
+
+-- One pricing pass per room, with quotes from its world's staged global model.
+-- There are no room-to-room pricing dependencies or convergence rounds.
+function Set:refresh_global_imports(target)
+    local stale = self.stale_rooms or {}
+    for _, context in pairs(self.info.contexts) do
+        if target == nil or context == target then
+            local tiers = self.tiers[context]
+            local seeds = room_seeds(self.info, context)
+            local bills = {}
+            local imported = {}
+            for _, id in pairs(self.global_source.import_keys[context]) do
+                local cost, bill = self.global_source:quote(id, context)
+                if cost ~= nil and (seeds[id] == nil or cost < seeds[id]) then
+                    seeds[id] = cost
+                    bills[id] = bill
+                    imported[id] = true
+                end
+            end
+            local different = tiers.full == nil
+            for id, cost in pairs(seeds) do
+                if tiers.full_seeds == nil or tiers.full_seeds[id] ~= cost then
+                    different = true
+                end
+                local old_bill = (tiers.bills or {})[id] or {}
+                local bill = bills[id] or {}
+                for resource, amount in pairs(bill) do
+                    if old_bill[resource] ~= amount then
+                        different = true
+                    end
+                end
+                for resource, amount in pairs(old_bill) do
+                    if bill[resource] ~= amount then
+                        different = true
+                    end
+                end
+            end
+            for id, _ in pairs(tiers.full_seeds or {}) do
+                if seeds[id] == nil then
+                    different = true
+                end
+            end
+            if different then
+                local extra = self:extra(context)
+                extra.raw_bills = bills
+                tiers.full = flow_cost.determine_recipe_item_cost(seeds, constants.cost_params.time, constants.cost_params.complexity, extra)
+                self.regional_solves = (self.regional_solves or 0) + 1
+            end
+            tiers.full_seeds = seeds
+            tiers.bills = bills
+            tiers.imported = imported
+            stale[context] = nil
+        end
+    end
 end
 
 -- An explicit tier keeps ingredient prices and their resulting product in the same production network.
@@ -336,6 +418,10 @@ function Set:cost_and_tier(context, id, tier_name)
         end
     end
     local tiers = self.tiers[context]
+    if self.global_source ~= nil then
+        assert(tier_name ~= "local", "Rocket import pricing has one import-enabled tier per room")
+        return tiers.full.material_to_cost[id], tiers.full
+    end
     if tier_name ~= nil then
         local tier = tiers[tier_name]
         return tier.material_to_cost[id], tier
@@ -400,6 +486,9 @@ end
 -- Adds a recipe whose ingredients (in the shared overrides) are now set: every room it's available in prices it, in each tier where all its ingredients have costs
 -- Where they don't yet, cost updates price it once they do (it's no longer marked unavailable)
 function Set:update(recipe_name)
+    if self.global_source ~= nil then
+        self.global_source:update(recipe_name)
+    end
     for _, context in pairs(self.info.contexts) do
         local updated = self.params.dynamic_imports == true or self.params.updated_contexts == nil or self.params.updated_contexts[context] ~= nil
         if updated and self.info.recipe_available[context][recipe_name] ~= nil then
@@ -408,7 +497,14 @@ function Set:update(recipe_name)
                 ings = data.raw.recipe[recipe_name].ingredients or {}
             end
             local tiers = self.tiers[context]
-            for _, tier_name in pairs({"local", "full"}) do
+            local tier_names = {"full"}
+            if self.global_source == nil then
+                tier_names = {
+                    "local",
+                    "full",
+                }
+            end
+            for _, tier_name in pairs(tier_names) do
                 local tier = tiers[tier_name]
                 local ready = tier.recipe_to_cost[recipe_name] == nil
                 for _, ing in pairs(ings) do
@@ -428,7 +524,7 @@ function Set:update(recipe_name)
             end
         end
     end
-    if self.params.dynamic_imports == true and self.params.batch_imports ~= true then
+    if (self.params.dynamic_imports == true or self.global_source ~= nil) and self.params.batch_imports ~= true then
         self:invalidate_imports()
     end
 end
@@ -446,6 +542,10 @@ end
 -- Runs for all updates since a full tier was last read at once (see Set:cost_and_tier), in rounds until the quotes stop changing (at most IMPORT_ROUNDS)
 -- With a target room, only that room and the stale rooms whose full tiers its quotes read (a source that brings the material in itself, and so on) are brought up to date; the others don't change what it gets
 function Set:refresh_imports(target)
+    if self.global_source ~= nil then
+        self:refresh_global_imports(target)
+        return
+    end
     local stale = self.stale_rooms or {}
     local needed = {}
     for _, context in pairs(self.info.contexts) do
@@ -636,7 +736,8 @@ context_costs.novelty = function(info, context, set, newer_resources, item_recip
         local seeds = tier_name == "local" and set.tiers[context].local_seeds or set.tiers[context].full_seeds
         local bills = {}
         for id, cost in pairs(seeds) do
-            if newer_resources[id] ~= nil or (tier_name == "full" and info.import_from[context][id] ~= nil) then
+            local imported = set.global_source ~= nil and set.tiers[context].imported or info.import_from[context]
+            if newer_resources[id] ~= nil or (tier_name == "full" and imported[id] ~= nil) then
                 bills[id] = {
                     newer = cost,
                 }

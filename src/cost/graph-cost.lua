@@ -105,12 +105,12 @@ end
 
 -- What each room has and makes (src/cost/context-costs.lua) and the starting resources of a sorted graph, without setting anything
 -- Its raw_costs are what derive_cost_options puts in the default cost table, and its anywhere_costs are material_costs_anywhere's, for callers that compare costs without a surface (like entity randomization)
-graph_cost.build_costs = function(graph, sort_info, starting_context, complex_sort_info, contexts)
+graph_cost.build_costs = function(graph, sort_info, starting_context, complex_sort_info, contexts, item_weights)
     local starting = graph_cost.starting_resources(graph, sort_info, starting_context)
     -- Slot costs price the player's own time (hand mining, say) dearly, so materials only gotten by hand aren't cheap
     local prices = graph_cost.compute_for_sort(graph, sort_info, nil, true)
     -- With the game's costs tracking the major resources
-    local built = context_costs.build(graph, sort_info, prices, starting_context, contexts, true, starting, graph_cost.automatable_by_room(graph, complex_sort_info))
+    local built = context_costs.build(graph, sort_info, prices, starting_context, contexts, true, starting, graph_cost.automatable_by_room(graph, complex_sort_info), true, item_weights)
     built.anywhere_costs = graph_cost.material_costs_anywhere(graph, true)
     return built, starting
 end
@@ -122,7 +122,7 @@ end
 -- contexts: the logic's contexts (src/logic/init.lua's logic.contexts), passed in since that module only loads in the game
 -- Tables are filled in place, since modules like src/legacy/randomizations/recipe-cost.lua keep references to them
 -- Costs a compat file set already are kept
-graph_cost.derive_cost_options = function(graph, sort_info, starting_context, complex_sort_info, contexts)
+graph_cost.derive_cost_options = function(graph, sort_info, starting_context, complex_sort_info, contexts, item_weights)
     local cost_options = randomization_info.options.cost
     cost_options.default_cost_table = cost_options.default_cost_table or {}
     cost_options.major_raw_resources = cost_options.major_raw_resources or {}
@@ -131,7 +131,7 @@ graph_cost.derive_cost_options = function(graph, sort_info, starting_context, co
     for i = #major, 1, -1 do
         major[i] = nil
     end
-    local built, starting = graph_cost.build_costs(graph, sort_info, starting_context, complex_sort_info, contexts)
+    local built, starting = graph_cost.build_costs(graph, sort_info, starting_context, complex_sort_info, contexts, item_weights)
     for _, id in pairs(starting) do
         table.insert(major, id)
     end

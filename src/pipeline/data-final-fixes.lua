@@ -37,6 +37,7 @@ end
 
 -- Initial reformats to smooth along everything else
 local reformat = require("src/pipeline/reformat")
+local lookups = require("src/prototypes/lookup/init")
 reformat.initial()
 
 -- Get rid of shared references in data.raw that have been causing constant issues
@@ -305,7 +306,7 @@ local function prepare_world()
         home_contexts = true,
     })
     -- Raw material costs and the major resources for recipe costs come from the logic graph's cost model, in the world planetary changes made
-    graph_cost.derive_cost_options(new_logic.graph, init_sort_info, gutils.key("planet", constants.starting_planet), init_complex_sort_info, new_logic.contexts)
+    graph_cost.derive_cost_options(new_logic.graph, init_sort_info, gutils.key("planet", constants.starting_planet), init_complex_sort_info, new_logic.contexts, lookups.weight)
 end
 prepare_world()
 

@@ -1,7 +1,87 @@
-# Unified local recipe costs
+# Unified regional recipe costs
 
-The unified recipe ingredient handler still uses local pricing. The old recipe
-randomizer continues to use global pricing.
+## Current model: staged global quotes and rocket freight, 2026-10-11
+
+Each original/randomized staged world now maintains one global production quote
+table and one import-enabled price network per room. A recipe is judged using its
+room's local production routes and imports from that world's staged global quotes.
+The complete original world remains the fallback for unpriced staged targets and
+candidate ingredients. Reachability, automation, pins, and furnace constraints
+remain independent of the numerical quotes.
+
+An item's import price is its staged global production price plus
+`item_weight / silo_lift_weight * rocket_parts_required * rocket_craft_price`.
+The same freight share is added to its raw-resource bill. Cargo-enabled silos are
+derived from prototypes, and the cheapest quoted launch per payload weight wins.
+Global raw seeds use the cheapest raw source among the rooms. First-pass positions
+use their eventual identity's weight and form, including computed weights for
+prototypes without an explicit weight.
+
+The quote is an amortized, fully loaded launch estimate using the existing flow
+cost model; it does not add platform flight costs or player-selected modules.
+`rocket_parts_required` counts crafts, including productivity bonus crafts, and
+ignores recipe outputs. Cargo silos have their own `lift_weight`, whose documented
+default is 1,000,000 independently of the GUI utility constant. These fields were
+verified in the installed 2.1.20 prototype docs and are documented at
+[RocketSiloPrototype](https://lua-api.factorio.com/latest/prototypes/RocketSiloPrototype.html).
+Item weight comes from the prototype or the existing weight lookup, which implements
+the [documented weight calculation](https://lua-api.factorio.com/latest/auxiliary/item-weight.html).
+
+Fluid freight is derived from detected filling/emptying recipe pairs, using the
+filled container's weight and delivered fluid amount. Filling/emptying work and
+net container consumption are charged; recovered empty vessels offset vessels
+used. A room must have the filled item's delivery witness and the emptying recipe.
+This follows the user's explicit choice to derive fluid freight from containers.
+
+Global prices advance incrementally as staged recipes and generated reverse
+recipes become available. The existing 16-recipe quote batch remains: regional
+import seeds refresh lazily on reads, with one pricing pass for a changed room.
+They do not read other rooms' full tiers, so the former cross-room convergence
+rounds are absent. Raised quotes still rebuild the affected room, because the
+incremental flow solver only propagates cheaper routes.
+
+Regression coverage: `lua tests/unit/cost/test-global-imports.lua`, plus the existing
+context-cost, flow-cost, staged-recipe, graph-cost, and raw-option tests.
+Frozen usual-dupes benchmark sources and logs are in
+`benchmark-logs/2026-10-11-global-rocket-imports/`.
+
+The controlled ordinary profile replays the saved seed 0/two-dupe settings with
+Space Age and instruction interval 100003. It overlays only the pricing changes
+on a frozen baseline, excluding concurrent graph optimizations. Both versions
+process 829 recipes in one unified attempt. The changed pricing intentionally
+changes recipe choices; this measures the resulting workload rather than an
+output-equivalent implementation.
+
+| Lua instruction estimate | Before | After | Change |
+| --- | ---: | ---: | ---: |
+| Whole load | 41.572 billion | 37.800 billion | -9.1% |
+| Recipe prerequisite search | 9.830 billion | 5.927 billion | -39.7% |
+| Import refresh within search | 3.411 billion | 0.886 billion | -74.0% |
+
+The new staged global updates add 0.102 billion instructions within search;
+quote reads are included in the import-refresh row. Promotion candidate checks
+account for 3.094 billion instructions, about 52% of the remaining search.
+
+Memory diagnostics change GC timing, collecting fully every billion sampled
+instructions and measuring short windows with automatic GC stopped. The sampled
+whole-load Lua heap peak rises from 3.131 to 3.264 GiB, while the largest
+post-collection live heap falls from 2.390 to 2.100 GiB. Within prerequisite
+search, live peaks are effectively unchanged (1.980 versus 1.973 GiB).
+Positive net growth in measured search windows falls from 1722 to 1151 MiB,
+with about 7.2% instruction coverage in each run. Growth per measured billion
+instructions rises from 2421 to 2666 MiB: the reduced churn comes from doing less
+work, rather than allocating less per instruction. These windows are approximate
+endpoint attribution, not exact gross allocations or ordinary-run peak memory.
+
+The ordinary/memory prototype dumps match within each source, and the latest
+shared working-tree check matches the isolated pricing output. Per-run evidence,
+source hashes, limitations and the remaining function/instruction hotspots are
+in the benchmark folder's `summary.txt` and `methods.txt`.
+
+## Historical local-tier model and validation
+
+The following records describe the earlier local-tier implementation and its
+measurements. The ordinary recipe randomizer continues to use global pricing.
 
 ## Why costs drifted
 
