@@ -1,0 +1,49 @@
+ITEM COST WINDOW EXPERIMENT — 2026-10-14
+
+Conclusion: lowering the cheap-side cost window does not reliably fix oversized recipe results and reduces how far identities move earlier. Leave the production default unchanged pending a correction to the compensation cost reference.
+
+48 core maps: seeds 1–8, base and Space Age, each at cheap log windows 8, 4 and 2 (ratio limits 2980.96x, 54.60x and 7.39x). The expensive-side log window stays 5. Numerical randomization and duplicates are disabled. All use one frozen source.
+
+Means per seed (generated recycling excluded from result amounts):
+Mode | Ratio limit | Changed item identities | Late -> early | Late -> first half | Item results >1000 | Seeds with result at 65535 | Distinct positions across 8 seeds
+base | 2980.96x | 171.250 | 6.875 | 17.500 | 1.125 | 0/8 | 7.560
+base | 54.60x | 168.625 | 4.625 | 14.000 | 1.500 | 2/8 | 7.451
+base | 7.39x | 167.250 | 3.625 | 12.375 | 1.125 | 0/8 | 7.246
+sa | 2980.96x | 244.125 | 9.500 | 26.875 | 10.750 | 8/8 | 7.376
+sa | 54.60x | 240.625 | 8.500 | 24.125 | 8.000 | 7/8 | 7.314
+sa | 7.39x | 240.625 | 6.625 | 20.000 | 8.125 | 8/8 | 7.149
+
+Tradeoffs:
+- At 7.39x, changed identities fall from 171.25 to 167.25 in base and 244.125 to 240.625 in Space Age. This is a small count change.
+- The larger loss is movement: late-quartile identities reaching the first half fall in every paired core seed for both mod sets. Mean base 17.5 -> 12.375; Space Age 26.875 -> 20.
+- Last-quartile -> first-quartile movement falls 47.3% in base (6.875 -> 3.625) and 30.3% in Space Age (9.5 -> 6.625) at 7.39x.
+- Destination diversity decreases modestly. At 7.39x, mean distinct destinations across eight seeds fall 7.56 -> 7.246 in base and 7.376 -> 7.149 in Space Age.
+- Not every measure worsens: Space Age identities never changed in any of the eight seeds decrease from 3 at baseline to 2 at 54.60x and 1 at 7.39x. Tightening does not simply freeze additional identities.
+- Amount improvement is inconsistent: Space Age >1000 counts fall about 25%, but all eight seeds still hit 65535 at 7.39x. Base gets new cap hits in two seeds at 54.60x (none at baseline), and its worst amount rises from 6506 at baseline to 21345 at 7.39x.
+
+Why the window does not bound the amount multiplier:
+first-pass.lua gates the cost of the actual incoming identity against the position cost. handlers/item.lua computes compensation against a separate reference selected by mechanics rank. That reference can be much cheaper than the incoming identity.
+Example: at window 4, Space Age seed 1 puts artillery-turret at fusion-reactor. Stored costs are 24285.7 / 573.41020833333 = about 42.35x, within the 54.60x gate. The observed compensation multiplier is 1868130.7692308, so the result reaches 65535. A tighter actual-identity window cannot bound this other denominator.
+
+Failures and controls:
+All 48 core runs pass map creation, control, reachability and MECHCHECK on their first attempt. No failed matching rounds or MATCHINGFLAG warnings occur. This is absence of observed failures, not proof against rare ones.
+Observer controls for seed 1 in base and Space Age omit the rank/mapping observations. Their identity assignments and recipe amount rows exactly match the instrumented baseline. Their >1000 item result rows also match the end of the pipeline, after fixes and added original/free versions.
+
+Full preview follow-up (two paired seeds per window, same production source; includes planetary/entity changes and tech tree rebuild):
+Window | Changed identities | First-pass late -> early | Built-graph late -> early | Item results >1000 | Attempts | Passed
+8 | 242.000 | 6.000 | 7.500 | 10.500 | 1.000 | 2/2
+4 | 238.000 | 7.000 | 6.500 | 6.000 | 1.000 | 2/2
+2 | 236.000 | 5.500 | 6.500 | 8.000 | 1.500 | 2/2
+
+Preview interpretation: built-graph late -> early counts are 6/9 for seeds 1/2 at baseline, 8/5 at 54.60x, and 10/3 at 7.39x. One seed improves and the other worsens; the small two-seed mean falls 7.5 -> 6.5. The first-pass movement reduction should not be presented as an inevitable playthrough regression.
+Additional retry: preview seed 2 at window 2 rejects its first built game (UNIFIEDCHECK: four protected promised pebbles missing, with no unreachable recipes, lost mechanic contexts or furnace collisions). The missing promise diagnostics concern combat-target and space-connection-asteroids contexts. The standard retry succeeds, and final MECHCHECK and runner checks pass. Baseline and window 4 have no rejected attempt in either preview seed. This is one observed additional attempt failure, not a reliable estimate of a failure-rate increase.
+
+Method limits: quartiles describe earliest material appearances in dependency order, not actual playthrough time. Core uses first-pass order; preview also measures the final rebuilt graph. Samples are eight core seeds and two preview seeds, and do not cover duplicates, independent deposits, other mods or numerical changes. Only the cheap side is changed; the expensive side and the existing fluid-identity bypass remain unchanged.
+
+Reproduce:
+python3 dev/experiments/test-item-cost-window.py --output /private/tmp/cost-window-core
+python3 dev/experiments/test-item-cost-window.py --preview --seeds 1,2 --output /private/tmp/cost-window-preview
+For an exactly paired continuation of a frozen run, use --source with its uninstrumented source.
+
+Production source/defaults were not edited. The repository additions are a development experiment, its observation tests, and this evidence report.
+Per-seed metrics, ranges, paired deltas, largest results, source hashes and raw log locations are in item-cost-window-results.json.

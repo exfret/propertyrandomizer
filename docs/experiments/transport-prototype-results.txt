@@ -1,0 +1,27 @@
+PASS two copies: simple, abilities, research homes, reverse arrival order and discovery
+PASS complex ability contexts without discovery
+KNOWN COUNTEREXAMPLE: later technology gains an isolated destination in the prototype only; integration rejected
+PASS known blocker: fixed-point discovery differs from one-shot discovery
+PASS ordinary and slot prices with launch products, amounts and alternative producers
+PASS unsupported self cycles cannot bootstrap item, capability or destination
+PASS late gates and source additions resume; removals rebuild
+PASS late item source awakens existing capability and destination gates
+PASS launch-only eligibility retains products and triggers without delivery
+PASS query witness includes item, source capability and reachable destination
+PASS expanded connectors and identity-like endpoint rewiring
+PASS superposition and debt before compilation
+PASS production cached sort and fresh prototype agree after a gate addition
+logic-fixture EXPANDED dependency_incidences=33 evaluations=7016 input_records=33 nodes=23 programs=0 proof_references=219 represented_contexts=192 retained_entries=1597 retained_tables=359 stored_pebbles=192
+logic-fixture TRANSFORMED dependency_incidences=33 evaluations=7081 input_records=33 nodes=19 programs=4 proof_references=199 represented_contexts=156 retained_entries=1403 retained_tables=315 stored_pebbles=156
+logic-fixture PAIRED expanded seconds min/median/max 0.056745 0.056871 0.057133 instructions 3495000 3495000 3495000
+logic-fixture PAIRED transformed seconds min/median/max 0.056414 0.056711 0.057286 instructions 3458000 3458000 3458000
+expanded-matching-fixture EXPANDED dependency_incidences=52 evaluations=12311 input_records=52 nodes=42 programs=0 proof_references=373 represented_contexts=346 retained_entries=2713 retained_tables=608 stored_pebbles=346
+expanded-matching-fixture TRANSFORMED dependency_incidences=52 evaluations=11810 input_records=52 nodes=38 programs=4 proof_references=373 represented_contexts=310 retained_entries=2539 retained_tables=564 stored_pebbles=310
+expanded-matching-fixture PAIRED expanded seconds min/median/max 0.090799 0.092469 0.095041 instructions 6049000 6049000 6049000
+expanded-matching-fixture PAIRED transformed seconds min/median/max 0.088979 0.089801 0.090728 instructions 5771000 5771000 5771000
+launch-fanout-fixture EXPANDED dependency_incidences=49 evaluations=11016 input_records=49 nodes=39 programs=0 proof_references=363 represented_contexts=336 retained_entries=2605 retained_tables=583 stored_pebbles=336
+launch-fanout-fixture TRANSFORMED dependency_incidences=65 evaluations=16921 input_records=49 nodes=35 programs=4 proof_references=487 represented_contexts=300 retained_entries=2555 retained_tables=539 stored_pebbles=300
+launch-fanout-fixture PAIRED expanded seconds min/median/max 0.082206 0.082958 0.083382 instructions 5337000 5337000 5337000
+launch-fanout-fixture PAIRED transformed seconds min/median/max 0.129145 0.130012 0.132494 instructions 8127000 8127000 8127000
+PASS paired two-copy storage and work measurements
+Transport prototype: 13 tests passed

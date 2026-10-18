@@ -1,0 +1,13 @@
+Source snapshot: /var/folders/g1/mv1c5tvx42v1974c7d004hf40000gn/T/propertyrandomizer-run-tests/run-20261012-093924-vmec7v6c/propertyrandomizer
+Full log: /var/folders/g1/mv1c5tvx42v1974c7d004hf40000gn/T/propertyrandomizer-run-tests/run-20261012-093924-vmec7v6c/runs/sa--transport-probe@1/create.log
+Settings: Space Age, seed=1, unified-preview=true, dev-unified=false, operation-readiness=false, dupes=true, dupe-count=2
+Outcome: WIP FAILURE, map creation failed; harness exits zero for this class of failure.
+
+  10.921 Script @__propertyrandomizer__/dev/experiments/transport-probe.lua:32: TRANSPORTPROBE logic nodes=10120 edges=24808 stored=140169 represented=243017
+  10.921 Script @__propertyrandomizer__/dev/experiments/transport-probe.lua:36: TRANSPORTPROBE logic item-launch nodes=499 stored=8228 represented=14532
+  10.921 Script @__propertyrandomizer__/dev/experiments/transport-probe.lua:36: TRANSPORTPROBE logic item-deliver nodes=491 stored=7856 represented=14276
+ 218.341 Script @__propertyrandomizer__/dev/experiments/transport-probe.lua:32: TRANSPORTPROBE expanded-matching nodes=25792 edges=42793 stored=348553 represented=594718
+ 218.341 Script @__propertyrandomizer__/dev/experiments/transport-probe.lua:36: TRANSPORTPROBE expanded-matching item-launch nodes=499 stored=8270 represented=14510
+ 218.341 Script @__propertyrandomizer__/dev/experiments/transport-probe.lua:36: TRANSPORTPROBE expanded-matching item-deliver nodes=491 stored=7743 represented=14254
+ 606.927 Script @__propertyrandomizer__/src/randomizations/unified/skeleton/check.lua:47: MECHCHECK verdict: ok (unreachable recipes 0, lost contexts 0, missing promised pebbles 0, furnace collisions 0, operation failures 0, not counting unprotected isolatability)
+ 616.697 Error Util.cpp:81: Error while loading entity prototype "propertyrandomizer-package-impact-item-rocket" (explosion): Key "icon" not found in property tree at ROOT.explosion.propertyrandomizer-package-impact-item-rocket

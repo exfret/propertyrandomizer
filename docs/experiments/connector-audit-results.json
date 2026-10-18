@@ -1,0 +1,181 @@
+{
+  "date": "2026-10-13",
+  "scope": "Investigation only. Production source unchanged. Reachability prototypes run on copies of the first connected split matching graph, before the monotone matching gate. No claiming, promotion, debt payment, full matching, reflection, rebuild, final mechanic audit or map/control validation was run on reduced copies.",
+  "settings": {
+    "modset": "sa",
+    "seed": 1,
+    "dupes": true,
+    "dupe_count": 2,
+    "unified_preview": true,
+    "dev_unified": true
+  },
+  "frozen_source": "/private/var/folders/g1/mv1c5tvx42v1974c7d004hf40000gn/T/node-footprint-3oeak3xz/source",
+  "isolated_source": "/private/var/folders/g1/mv1c5tvx42v1974c7d004hf40000gn/T/connector-audit-v439x2fo/source",
+  "log": "/private/var/folders/g1/mv1c5tvx42v1974c7d004hf40000gn/T/connector-audit-v439x2fo/test-runs/run-20261013-203207-wcadofnf/runs/sa--connector-audit@1/create.log",
+  "summary": "/private/var/folders/g1/mv1c5tvx42v1974c7d004hf40000gn/T/connector-audit-v439x2fo/test-runs/run-20261013-203207-wcadofnf/summary.txt",
+  "intentional_stop": "CONNECTORAUDIT_STOP",
+  "initial_candidate_groups": {
+    "base-other": {
+      "nodes": 415,
+      "stored": 16249,
+      "represented": 19325
+    },
+    "head-other": {
+      "nodes": 3969,
+      "stored": 130490,
+      "represented": 203963
+    },
+    "orand-other": {
+      "nodes": 3377,
+      "stored": 54486,
+      "represented": 78510
+    },
+    "orand-fixed": {
+      "nodes": 14071,
+      "stored": 153462,
+      "represented": 256694
+    },
+    "base-source-copy": {
+      "nodes": 5253,
+      "stored": 159678,
+      "represented": 243011
+    },
+    "head-on-orand": {
+      "nodes": 1667,
+      "stored": 17705,
+      "represented": 25056
+    }
+  },
+  "variants": {
+    "baseline": {
+      "nodes": 40422,
+      "edges": 62474,
+      "stored": 716773,
+      "represented": 1140426,
+      "lost": 0,
+      "gained": 0,
+      "single_sort_seconds": 8.678
+    },
+    "bases": {
+      "nodes": 35169,
+      "edges": 57221,
+      "stored": 557257,
+      "represented": 897415,
+      "lost": 0,
+      "gained": 0,
+      "removed": 5253,
+      "collisions": 0,
+      "single_sort_seconds": 6.436,
+      "nodes_saved": 5253,
+      "stored_saved": 159516,
+      "represented_saved": 243011,
+      "stored_reduction_percent": 22.255
+    },
+    "heads": {
+      "nodes": 38755,
+      "edges": 60807,
+      "stored": 701284,
+      "represented": 1115370,
+      "lost": 0,
+      "gained": 0,
+      "removed": 1667,
+      "collisions": 0,
+      "single_sort_seconds": 10.358,
+      "nodes_saved": 1667,
+      "stored_saved": 15489,
+      "represented_saved": 25056,
+      "stored_reduction_percent": 2.161
+    },
+    "fixed-orands": {
+      "nodes": 26396,
+      "edges": 48448,
+      "stored": 565285,
+      "represented": 883732,
+      "lost": 0,
+      "gained": 0,
+      "removed": 14026,
+      "collisions": 45,
+      "single_sort_seconds": 6.033,
+      "nodes_saved": 14026,
+      "stored_saved": 151488,
+      "represented_saved": 256694,
+      "stored_reduction_percent": 21.135
+    },
+    "combined": {
+      "nodes": 19476,
+      "edges": 41528,
+      "stored": 384646,
+      "represented": 615665,
+      "lost": 0,
+      "gained": 0,
+      "removed": 20946,
+      "collisions": 45,
+      "single_sort_seconds": 4.654,
+      "nodes_saved": 20946,
+      "stored_saved": 332127,
+      "represented_saved": 524761,
+      "stored_reduction_percent": 46.336
+    }
+  },
+  "upstream_repairs": {
+    "count": 171,
+    "previous_controlled_count": 171,
+    "identical_choices": true
+  },
+  "measurement_notes": [
+    "Baseline is a fresh nonrandom sort with the original graph and fixed home sets; it has exactly the same context membership as the initial random sort. Stored pebble counts differ with scheduling/compression, so compare variants to this baseline, not the older random count of 718390.",
+    "Every tested surviving node retains exactly the same complex ability/home context membership; this does not validate removed connectors' virtual queries, witness ranks, randomization semantics or numeric prices.",
+    "Sort timing is one sequential sample per variant from log timestamps, excludes graph copying/compaction, and is not an end-to-end benchmark. Heads alone were slower in this sample despite fewer nodes.",
+    "Fixed-orand candidate count 14071 includes 45 colliding direct endpoints that were retained. The combined prototype removes 20946 nodes, of which 14026 are fixed orands, 5253 bases and 1667 heads.",
+    "The prototype conservatively retains slot/trav branches and production branches tagged item_craft, as well as multi-provider OR bases. Its descriptor and orand maps are not adapted for production APIs.",
+    "After the headless run, descriptor records were adjusted to retain original adjacency before removal, and comments/boolean checks were clarified. The compacted node/edge structure is unchanged. All four targeted unit files passed afterward."
+  ],
+  "methods": [
+    {
+      "target": "ordinary bases",
+      "recommendation": "First implementation target",
+      "method": "Separate pool-entry descriptors from graph nodes. Keep each entry's stable identity, original destination, amount/index/ability/acquisition metadata and copy multiplicity, while resolving reachability and witnesses through its source node. Update descriptor source references when first pass moves inputs with a position or identity.",
+      "exceptions": "414 fused craft-option OR bases are real production aggregators; a canonical base accounts for the other retained base. These need a production-provider union query or real aggregator, not a naive alias to the item, whose other acquisition routes are not crafting."
+    },
+    {
+      "target": "heads on orands",
+      "method": "Use one connector for both roles: the branch accepts the new candidate with the pairing abilities and keeps the original OR parent. In the prototype the head is removed and its branch becomes OR, preserving detached/unreachable behavior. Retain slot metadata separately and give promotion a port-specific dependent/bound rather than a physical head rank.",
+      "exceptions": "Do not make a cut empty AND into an implicit source. First-pass positions/identities and heads of multi-input AND dependents need their own role/port APIs; this experiment retains them."
+    },
+    {
+      "target": "unclaimed fixed orands",
+      "method": "Delay branch materialization until claiming determines an edge needs its own mutable position, or keep branch identity as edge metadata. Derive branch context/witness queries from the original edge and source; keep production and derived-recycling branch identities.",
+      "exceptions": "Some two-stage ability/home transmissions differ from direct edges, as the focused fixture demonstrates. Preserve the two-stage transform in an edge adapter or retain such branches. Keep collisions distinct; graph edges are keyed by source/destination."
+    },
+    {
+      "target": "remaining heads",
+      "method": "Replace destination heads with explicit input-port descriptors and direct chosen edges into the real dependent. Promotion must track each input's transformed backing and debt separately, and detached ports must remain false even when no physical edge is present.",
+      "exceptions": "A multi-input AND dependent's contexts are the intersection of all inputs, so its whole context table cannot replace a head's independent input contexts."
+    }
+  ],
+  "integration_requirements": [
+    "Graph utilities and all handlers must use descriptor-aware owner/buddy and connection APIs; metadata descriptors must not get new per-context pebble arrays.",
+    "First pass currently identifies movable versus fixed inputs by head/base node types; replace that with explicit input/output roles while preserving identity_base, identity_head and coupled_slot behavior.",
+    "Promotion must redirect backing/promise operations to real source witnesses, preserve transformed incoming contexts and dependent-specific rank bounds, and distinguish detached, owed and solvent ports.",
+    "Preserve superposition endpoints and parallel connections with different abilities; expansion before union or stable connector identities are both possible approaches.",
+    "Keep numeric prices derived from the physical model with original node costs, amounts and slot costs; expanded matching graphs already have different price semantics.",
+    "Validate complete matching/reflection and built-game audits on both sides, multiple configurations/seeds, and end-to-end runtime before deploying a reduction."
+  ],
+  "validation": {
+    "connector_fixture_cases": 10,
+    "targeted_unit_files": "4 passed after final changes: connector audit (10 cases), promotion, research-home contexts, style checker.",
+    "own_style_errors": 0,
+    "require_placement_audit": "passed",
+    "node_type_audit": "0 unapproved",
+    "hardcoded_name_audit": "One unrelated unapproved table in live src/randomizations/numerical/item.lua:427, id 5d79d3aa, rounding = normal. No changes or approvals made for that file.",
+    "discarded_initial_probe": "Initial probe stopped because its timer used unavailable os.clock. Corrected to log timestamps and reran; no initial-probe measurements are used."
+  },
+  "sha256": {
+    "dev/experiments/connector-audit.lua": "ff51462b84f8cebcacabb0ec9e231caa11af014f88aaa7467b518fb65cf1bb91",
+    "dev/experiments/run-connector-audit.py": "4c4e99e68d4fc40e861d8f148f49bc78c234ed57a7f5a27ed0899c2542a71373",
+    "tests/unit/dev/test-connector-audit.lua": "7486cfcfaa207286bd039e145aea078c742841e9c098044f8d3896d58c693bc4"
+  },
+  "measured_source_sha256": {
+    "dev/experiments/connector-audit.lua": "f096090fc52fc6a9fe35e9e99b1f58a04e3d867650da8ffe3de8961f96af3835"
+  }
+}

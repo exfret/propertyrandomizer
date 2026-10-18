@@ -1,0 +1,128 @@
+Remaining large amounts: retrace after the fluid-source fix
+
+Replayed Space Age seeds 1 and 2 at cheap log window 4 (54.598150033x), using
+the same frozen source as the fluid-source retry investigation. Production
+defaults and behavior were not changed. Diagnostic code ran only in scratch
+copies. Both diagnostic passes exactly reproduced the prior metrics, identity
+assignments, pricing records, scale traces, and largest-result rows for both seeds.
+All four diagnostic loads passed, with one unified attempt per load.
+
+Corrected item-result counts above 1000:
+  seed 1: reported 4; ordinary recipes 2; generated recycling mistakenly included 2.
+  seed 2: reported 2; ordinary recipes 1; generated recycling mistakenly included 1.
+
+The three ordinary item rows have two causes:
+
+1. Seed 2, rocket-silo recipe -> 17181 plastic bars.
+   Original result batch: 1. No mechanics reference applies: plastic uses its own
+   stored price 0.36208333333333. Position cost is 6220.8708333333.
+   1 * 6220.8708333333 / 0.36208333333333 = 17180.771001151, rounded to 17181.
+
+   In the raw matching, plastic initially goes at piercing-shotgun-shell, ratio
+   6.5259838895283. The relevant raw cycle segment is:
+     piercing-shotgun-shell -> plastic-bar -> inserter -> piercing-rounds-magazine
+     -> iron-ore -> decider-combinator -> roboport -> rocket-silo -> supercapacitor.
+   All eight raw pairs on that segment meet both cost bounds; their position /
+   identity ratios range from 0.00971188086759 to 41.7722222222.
+   Plastic and supercapacitor are classified as useless intermediates, while the
+   identities between them on this segment are not. realized_assignment moves
+   plastic to the rocket-silo position, which held the next useless identity.
+   That final pairing costs 17180.77x. The progression gate checks the realized
+   graph, but does not repeat the pair cost predicate after this transformation.
+   This is the intended intermediate-skipping behavior interacting with the
+   earlier cost check, not a mechanics-group pricing issue.
+
+2. Seed 1, atomic-bomb recipe -> 2452 batteries.
+   Original batch: 1. Battery uses its own price 2.43947; position cost is
+   5981.7248348126. Ratio 2452.059191059 rounds to 2452.
+   Same realization interaction: battery first goes at solar-panel-equipment,
+   ratio 10.7252326667. A 26-pair cycle segment ends at atomic-bomb -> holmium-ore.
+   Every raw pair along that segment is within the cost bounds (ratios
+   0.0103517525517 to 53.8894129262), but the final battery placement is not.
+   The complete segment and its costs are in item-amount-retrace.json.
+
+3. Seed 1, assembling-machine-3 recipe -> 2429 raw fish.
+   Original batch: 1. Raw and realized placement are the same. Own-price ratio is
+   103.21773333333 / 3 = 34.4059111111, within 54.6x.
+   Nonempty ranked pricing instead uses jelly's 0.0425 reference price:
+   103.21773333333 / 0.0425 = 2428.6525490196, rounded to 2429.
+
+   Group order (material: original dependency rank -> final dependency rank):
+     raw-fish: 1 -> 3, stored price 3
+     jellynut: 2 -> 5, stored price 0.02
+     jelly: 3 -> 2, stored price 0.0425
+     yumako: 4 -> 4, stored price 0.02
+     yumako-mash: 5 -> 1, stored price 0.085
+   The final third member takes the original third member's price. That makes
+   the multiplier about 70.59 times the own-price ratio. This is the retained
+   nonempty-group policy, not the empty-group bug.
+   Observed first-mechanic paths include fish -> spoilage -> biosulfur -> sulfur
+   -> chemical science and a path onward from sulfur through coal synthesis to
+   chemical burner energy. Jelly reaches the same endpoints through spoilage.
+   Full paths and the group key are saved in the JSON. These are graph paths;
+   they do not mean fish or jelly alone suffices for every recipe on the path.
+
+The cost-window interaction is more widespread than the >1000 rows:
+  Both seeds have 10 final item placements above 54.598150033x at own prices.
+  Some ratios are below 1000; some amounts are reduced by the ranked price.
+  All 20 placements and their costs are in the JSON. This is not a claim that
+  every raw pair in the entire final proposal passes the cost window: a proposal
+  can retain placements realized in an earlier round. The raw segments proving
+  the two large own-price cases above were checked individually.
+
+Generated recycling correction:
+  The existing observer excludes recycling.looks_generated(recipe). That helper
+  checks whether the prototype name matches its current ingredient's recycling
+  name. Regeneration deliberately preserves old recipe names after identities
+  move, so the helper returns false for some recipes the generator just made.
+  The retrace records regeneration provenance and generated_names(raw, old_raw),
+  rather than classifying recipes merely by their names.
+  Seed 1 rocket-silo-recycling returns 2335 stone bricks (+0.75 extra fraction)
+  and 1008 oil refineries (+0.5). Its source recipe now makes 2 battery-mk3-equipment
+  and takes 18686 stone bricks and 8068 oil refineries. Dividing by 4 * 2 gives
+  2335.75 and 1008.5. These are regenerated returns from large ingredient amounts,
+  not another result-compensation failure.
+  Seed 2 battery-mk3-equipment-recycling returns 3497 yumako mash. Its source
+  makes 1 spidertron and takes 13988 mash: 13988 / (4 * 1) = 3497. The item
+  reflection multiplier on that ingredient is 1; its large quantity predates
+  item reflection in the recipe-ingredient stage.
+
+Fluid rows, kept separate from items:
+  Seed 1 has 5 fluid results above 1000; seed 2 has 6.
+  In each seed, two are unchanged 1500-unit batches (multiplier 1).
+  Three per seed multiply existing 45/55/50-unit batches by 45.0644/45.0644/51.5206,
+  producing 2027.90/2478.54/2576.03. Their compensation uses their own prices.
+  Seed 2 also has fluoroketone-cooling -> 1583.41 molten iron: batch 10 times
+  own-price ratio 158.34098360656. Fluid identities explicitly bypass cost_ok in
+  pair_ok; the 54.6x item window therefore does not constrain that fluid pair.
+
+Verification of game data used here:
+  /Applications/factorio.app/Contents/data/base/prototypes/recipe.lua:178
+    advanced oil petroleum-gas result batch 55; :2205 rocket-silo result batch 1.
+  /Applications/factorio.app/Contents/data/space-age/prototypes/recipe.lua:1183,
+    :1223 advanced thruster result batches 1500; :2446 cooling result batch 10.
+  /Applications/factorio.app/Contents/data/recycler/recycling.lua:117
+    recycling denominator 4 * result_count * ingredient.result_count; floor and
+    extra_count_fraction preserve the fractional return.
+  /Applications/factorio.app/Contents/data/space-age/base-data-updates.lua:832-833
+    fish spoils to spoilage; space-age/prototypes/item.lua:833-847 does so for jelly.
+
+Next work supported by this retrace:
+  Make the intended cost window account for the placement realization produces,
+  within matching, while preserving intended intermediate-skipping. Recheck
+  identities moved, late arrivals moved early, and matching/attempt failures on
+  paired frozen sources; do not merely reject whole seeds for these placements.
+  Review whether ranked affordability requires scaling every later member to an
+  old member's dependency-rank price. The observed fish example is separate from
+  own-price placement ratios, so enforcing 54.6x alone cannot remove it.
+  Correct generated-recycling exclusion in future amount surveys using provenance.
+  No proposed policy or behavior change was implemented as part of this retrace.
+
+Evidence and reproducibility:
+  item-amount-retrace.json includes source hashes, observer controls, per-case
+  pricing and raw cycles, all over-window final placements, recycling provenance,
+  fluid decompositions, and exact scratch runner/probe/analysis source.
+  Raw logs: /private/tmp/item-amount-retrace-2-evidence/
+  First diagnostic pass: /private/tmp/item-amount-retrace-evidence/
+  Two seeds reproduce these cases; they do not estimate their general frequency.
+  The live cheap-side constant remains log 8. Only reports were added to the repo.

@@ -1,0 +1,1662 @@
+{
+  "scope": "Retrace two Space Age seeds from the same frozen fluid-corrected source at cheap log 4 (exp(4)=54.598150033). No production behavior changes.",
+  "original_source": "/var/folders/g1/mv1c5tvx42v1974c7d004hf40000gn/T/cost-retry-fixed-7yjqgh62/window-4",
+  "trace_source": "/var/folders/g1/mv1c5tvx42v1974c7d004hf40000gn/T/item-amount-retrace-mn7a09vj/source",
+  "raw_evidence": "/private/tmp/item-amount-retrace-2-evidence",
+  "runs": [
+    {
+      "name": "sa--cost-window-experiment@1",
+      "observer_control": {
+        "metrics": true,
+        "mappings": true,
+        "prices": true,
+        "scales": true,
+        "largest_results": true
+      },
+      "attempts": 1,
+      "rejected_built_attempts": 0,
+      "final_verdict_ok": true,
+      "reported_item_rows_gt1000": 4,
+      "corrected_ordinary_item_rows_gt1000": 2,
+      "generated_recycling_rows_previously_missed": [
+        {
+          "recipe": "rocket-silo-recycling",
+          "form": "item",
+          "result": "stone-brick",
+          "amount": 2335.0
+        },
+        {
+          "recipe": "rocket-silo-recycling",
+          "form": "item",
+          "result": "oil-refinery",
+          "amount": 1008.0
+        }
+      ],
+      "final_item_placements_exceeding_cheap_window": [
+        {
+          "position": "item: atomic-bomb",
+          "identity": "item: battery",
+          "position_cost": 5981.7248348126,
+          "identity_cost": 2.43947,
+          "useless": true,
+          "ratio": 2452.0591910589596
+        },
+        {
+          "position": "item: destroyer-capsule",
+          "identity": "item: iron-plate",
+          "position_cost": 213.16917083333,
+          "identity_cost": 0.2215,
+          "useless": true,
+          "ratio": 962.3890331075847
+        },
+        {
+          "position": "item: biolab",
+          "identity": "item: explosives",
+          "position_cost": 349.88594921105,
+          "identity_cost": 0.9476875,
+          "useless": true,
+          "ratio": 369.1997089874563
+        },
+        {
+          "position": "item: productivity-module-2",
+          "identity": "item: promethium-asteroid-chunk",
+          "position_cost": 213.45262083333,
+          "identity_cost": 1.0,
+          "useless": true,
+          "ratio": 213.45262083333
+        },
+        {
+          "position": "item: teslagun",
+          "identity": "item: tungsten-plate",
+          "position_cost": 910.21958333333,
+          "identity_cost": 4.6915,
+          "useless": true,
+          "ratio": 194.01461863654058
+        },
+        {
+          "position": "item: solar-panel-equipment",
+          "identity": "item: copper-cable",
+          "position_cost": 26.163883333333,
+          "identity_cost": 0.14025,
+          "useless": true,
+          "ratio": 186.55175282233867
+        },
+        {
+          "position": "item: toolbelt-equipment",
+          "identity": "item: iron-gear-wheel",
+          "position_cost": 23.1242,
+          "identity_cost": 0.2415,
+          "useless": true,
+          "ratio": 95.75238095238095
+        },
+        {
+          "position": "item: crusher",
+          "identity": "item: tungsten-carbide",
+          "position_cost": 246.41233333333,
+          "identity_cost": 2.971225,
+          "useless": true,
+          "ratio": 82.93290926581797
+        },
+        {
+          "position": "item: quality-module-3",
+          "identity": "item: flying-robot-frame",
+          "position_cost": 997.52527033333,
+          "identity_cost": 13.09125,
+          "useless": true,
+          "ratio": 76.19786272000992
+        },
+        {
+          "position": "item: overgrowth-jellynut-soil",
+          "identity": "item: scrap",
+          "position_cost": 72.4,
+          "identity_cost": 1.0,
+          "useless": true,
+          "ratio": 72.4
+        }
+      ],
+      "final_matching_call": [
+        5
+      ],
+      "large_item_explanations": [
+        {
+          "result": {
+            "recipe": "atomic-bomb",
+            "form": "item",
+            "result": "battery",
+            "amount": 2452.0
+          },
+          "price": {
+            "position": "item: atomic-bomb",
+            "identity": "item: battery",
+            "group": "",
+            "rank": null,
+            "reference": "item: battery",
+            "position_cost": 5981.7248348126,
+            "identity_cost": 2.43947,
+            "target_cost": 2.43947,
+            "multiplier": 2452.059191059
+          },
+          "raw_chain": [
+            {
+              "position": "item: solar-panel-equipment",
+              "identity": "item: battery",
+              "position_cost": 26.163883333333,
+              "identity_cost": 2.43947,
+              "useless": true,
+              "ratio": 10.725232666658332
+            },
+            {
+              "position": "item: battery",
+              "identity": "item: copper-ore",
+              "position_cost": 2.43947,
+              "identity_cost": 0.3125,
+              "useless": false,
+              "ratio": 7.806304
+            },
+            {
+              "position": "item: copper-ore",
+              "identity": "item: oil-refinery",
+              "position_cost": 0.3125,
+              "identity_cost": 30.188125,
+              "useless": false,
+              "ratio": 0.010351752551707004
+            },
+            {
+              "position": "item: oil-refinery",
+              "identity": "item: asteroid-collector",
+              "position_cost": 30.188125,
+              "identity_cost": 345.6190875,
+              "useless": false,
+              "ratio": 0.08734507465534583
+            },
+            {
+              "position": "item: asteroid-collector",
+              "identity": "item: tesla-ammo",
+              "position_cost": 345.6190875,
+              "identity_cost": 182.5175,
+              "useless": false,
+              "ratio": 1.8936216390209155
+            },
+            {
+              "position": "item: tesla-ammo",
+              "identity": "item: stone-wall",
+              "position_cost": 182.5175,
+              "identity_cost": 5.775,
+              "useless": false,
+              "ratio": 31.604761904761904
+            },
+            {
+              "position": "item: stone-wall",
+              "identity": "item: tank",
+              "position_cost": 5.775,
+              "identity_cost": 122.01966666667,
+              "useless": false,
+              "ratio": 0.04732843612641549
+            },
+            {
+              "position": "item: tank",
+              "identity": "item: fusion-generator",
+              "position_cost": 122.01966666667,
+              "identity_cost": 6500.11,
+              "useless": false,
+              "ratio": 0.01877193873129378
+            },
+            {
+              "position": "item: fusion-generator",
+              "identity": "item: fission-reactor-equipment",
+              "position_cost": 6500.11,
+              "identity_cost": 5172.3997684418,
+              "useless": false,
+              "ratio": 1.2566913407696978
+            },
+            {
+              "position": "item: fission-reactor-equipment",
+              "identity": "item: spidertron",
+              "position_cost": 5172.3997684418,
+              "identity_cost": 11987.04823355,
+              "useless": false,
+              "ratio": 0.43149903693262925
+            },
+            {
+              "position": "item: spidertron",
+              "identity": "item: artillery-turret",
+              "position_cost": 11987.04823355,
+              "identity_cost": 573.41020833333,
+              "useless": false,
+              "ratio": 20.90483925703288
+            },
+            {
+              "position": "item: artillery-turret",
+              "identity": "item: quality-module",
+              "position_cost": 573.41020833333,
+              "identity_cost": 20.697583333333,
+              "useless": false,
+              "ratio": 27.70421063650777
+            },
+            {
+              "position": "item: quality-module",
+              "identity": "item: inserter",
+              "position_cost": 20.697583333333,
+              "identity_cost": 1.344375,
+              "useless": false,
+              "ratio": 15.39569192623561
+            },
+            {
+              "position": "item: inserter",
+              "identity": "item: laser-turret",
+              "position_cost": 1.344375,
+              "identity_cost": 55.98,
+              "useless": false,
+              "ratio": 0.02401527331189711
+            },
+            {
+              "position": "item: laser-turret",
+              "identity": "item: landfill",
+              "position_cost": 55.98,
+              "identity_cost": 21.875,
+              "useless": false,
+              "ratio": 2.559085714285714
+            },
+            {
+              "position": "item: landfill",
+              "identity": "item: programmable-speaker",
+              "position_cost": 21.875,
+              "identity_cost": 4.91555,
+              "useless": false,
+              "ratio": 4.4501632574177865
+            },
+            {
+              "position": "item: programmable-speaker",
+              "identity": "item: rocket-fuel",
+              "position_cost": 4.91555,
+              "identity_cost": 3.2675,
+              "useless": false,
+              "ratio": 1.5043764345830144
+            },
+            {
+              "position": "item: rocket-fuel",
+              "identity": "item: slowdown-capsule",
+              "position_cost": 3.2675,
+              "identity_cost": 8.08175,
+              "useless": false,
+              "ratio": 0.4043059980820986
+            },
+            {
+              "position": "item: slowdown-capsule",
+              "identity": "item: cargo-bay",
+              "position_cost": 8.08175,
+              "identity_cost": 321.3842875,
+              "useless": false,
+              "ratio": 0.02514668673713552
+            },
+            {
+              "position": "item: cargo-bay",
+              "identity": "item: battery-mk2-equipment",
+              "position_cost": 321.3842875,
+              "identity_cost": 567.17309583333,
+              "useless": false,
+              "ratio": 0.5666423352253689
+            },
+            {
+              "position": "item: battery-mk2-equipment",
+              "identity": "item: logistic-robot",
+              "position_cost": 567.17309583333,
+              "identity_cost": 19.601173333333,
+              "useless": false,
+              "ratio": 28.935670645227
+            },
+            {
+              "position": "item: logistic-robot",
+              "identity": "item: gate",
+              "position_cost": 19.601173333333,
+              "identity_cost": 8.076,
+              "useless": false,
+              "ratio": 2.4270893181442545
+            },
+            {
+              "position": "item: gate",
+              "identity": "item: roboport",
+              "position_cost": 8.076,
+              "identity_cost": 178.589,
+              "useless": false,
+              "ratio": 0.0452211502388165
+            },
+            {
+              "position": "item: roboport",
+              "identity": "item: electromagnetic-plant",
+              "position_cost": 178.589,
+              "identity_cost": 6714.68,
+              "useless": false,
+              "ratio": 0.026596799847498315
+            },
+            {
+              "position": "item: electromagnetic-plant",
+              "identity": "item: atomic-bomb",
+              "position_cost": 6714.68,
+              "identity_cost": 5981.7248348126,
+              "useless": false,
+              "ratio": 1.1225324108728185
+            },
+            {
+              "position": "item: atomic-bomb",
+              "identity": "item: holmium-ore",
+              "position_cost": 5981.7248348126,
+              "identity_cost": 111.0,
+              "useless": true,
+              "ratio": 53.88941292623964
+            }
+          ],
+          "original_batch": 1.0,
+          "raw_chain_steps": 26,
+          "raw_chain_each_pair_within_cost_window": true
+        },
+        {
+          "result": {
+            "recipe": "assembling-machine-3",
+            "form": "item",
+            "result": "raw-fish",
+            "amount": 2429.0
+          },
+          "price": {
+            "position": "item: assembling-machine-3",
+            "identity": "item: raw-fish",
+            "group": "balance-gun-turret: __balance-mechanics-ammo: __chemical-fuel: __combat-encounter: planet: gleba__spawn__gleba-spawner-small__0__combat-encounter: planet: gleba__spawn__gleba-spawner-small__1__combat-encounter: planet: gleba__spawn__gleba-spawner-small__2__combat-encounter: planet: gleba__spawn__gleba-spawner-small__3__combat-encounter: planet: gleba__spawn__gleba-spawner-small__4__combat-encounter: planet: gleba__spawn__gleba-spawner-small__5__combat-encounter: planet: gleba__spawn__gleba-spawner__0__combat-encounter: planet: gleba__spawn__gleba-spawner__1__combat-encounter: planet: gleba__spawn__gleba-spawner__2__combat-encounter: planet: gleba__spawn__gleba-spawner__3__combat-encounter: planet: gleba__spawn__gleba-spawner__4__combat-encounter: planet: gleba__spawn__gleba-spawner__5__combat-encounter: planet: nauvis__spawn__biter-spawner__0__combat-encounter: planet: nauvis__spawn__biter-spawner__1__combat-encounter: planet: nauvis__spawn__biter-spawner__2__combat-encounter: planet: nauvis__spawn__biter-spawner__3__combat-encounter: planet: nauvis__spawn__biter-spawner__4__combat-encounter: planet: nauvis__spawn__biter-spawner__5__combat-encounter: planet: nauvis__spawn__spitter-spawner__0__combat-encounter: planet: nauvis__spawn__spitter-spawner__1__combat-encounter: planet: nauvis__spawn__spitter-spawner__2__combat-encounter: planet: nauvis__spawn__spitter-spawner__3__combat-encounter: planet: nauvis__spawn__spitter-spawner__4__combat-encounter: planet: nauvis__spawn__spitter-spawner__5__energy-source-burner: chemical_2_0__energy-source-burner: chemical_2_1__energy-source-electric-production: __entity-rocket-silo: rocket-silo__item: agricultural-science-pack__item: automation-science-pack__item: chemical-science-pack__item: cryogenic-science-pack__item: electromagnetic-science-pack__item: logistic-science-pack__item: metallurgic-science-pack__item: military-science-pack__item: production-science-pack__item: promethium-science-pack__item: space-science-pack__item: utility-science-pack__space-connection-asteroids: aquilo-solar-system-edge__space-connection-asteroids: fulgora-aquilo__space-connection-asteroids: gleba-aquilo__space-connection-asteroids: gleba-fulgora__space-connection-asteroids: nauvis-fulgora__space-connection-asteroids: nauvis-gleba__space-connection-asteroids: nauvis-vulcanus__space-connection-asteroids: solar-system-edge-shattered-planet__space-connection-asteroids: vulcanus-gleba",
+            "rank": 3.0,
+            "reference": "item: jelly",
+            "position_cost": 103.21773333333,
+            "identity_cost": 3.0,
+            "target_cost": 0.0425,
+            "multiplier": 2428.6525490196
+          },
+          "raw_chain": [
+            {
+              "position": "item: assembling-machine-3",
+              "identity": "item: raw-fish",
+              "position_cost": 103.21773333333,
+              "identity_cost": 3.0,
+              "useless": false,
+              "ratio": 34.40591111111
+            }
+          ],
+          "original_batch": 1.0,
+          "rank_members": [
+            {
+              "material": "item: raw-fish",
+              "original_rank": 1,
+              "final_rank": 3,
+              "cost": 3.0
+            },
+            {
+              "material": "item: jellynut",
+              "original_rank": 2,
+              "final_rank": 5,
+              "cost": 0.02
+            },
+            {
+              "material": "item: jelly",
+              "original_rank": 3,
+              "final_rank": 2,
+              "cost": 0.0425
+            },
+            {
+              "material": "item: yumako",
+              "original_rank": 4,
+              "final_rank": 4,
+              "cost": 0.02
+            },
+            {
+              "material": "item: yumako-mash",
+              "original_rank": 5,
+              "final_rank": 1,
+              "cost": 0.085
+            }
+          ],
+          "raw_chain_steps": 1,
+          "raw_chain_each_pair_within_cost_window": true
+        },
+        {
+          "result": {
+            "recipe": "rocket-silo-recycling",
+            "form": "item",
+            "result": "stone-brick",
+            "amount": 2335.0
+          },
+          "recipe_history": [
+            {
+              "phase": "before-regenerate",
+              "recipe": {
+                "phase": "before-regenerate",
+                "name": "rocket-silo-recycling",
+                "categories": "recycling",
+                "hidden": "true",
+                "unlock_results_false": "true",
+                "looks_generated": "false"
+              },
+              "entries": [
+                {
+                  "side": "ingredients",
+                  "form": "item",
+                  "name": "battery-mk3-equipment",
+                  "amount": "2",
+                  "probability": "1",
+                  "extra_count_fraction": "0"
+                },
+                {
+                  "side": "results",
+                  "form": "item",
+                  "name": "spoilage",
+                  "amount": "2733",
+                  "probability": "1",
+                  "extra_count_fraction": "0"
+                },
+                {
+                  "side": "results",
+                  "form": "item",
+                  "name": "tree-seed",
+                  "amount": "259",
+                  "probability": "1",
+                  "extra_count_fraction": "0"
+                },
+                {
+                  "side": "results",
+                  "form": "item",
+                  "name": "solar-panel-equipment",
+                  "amount": "25",
+                  "probability": "1",
+                  "extra_count_fraction": "0"
+                },
+                {
+                  "side": "results",
+                  "form": "item",
+                  "name": "explosive-uranium-cannon-shell",
+                  "amount": "270",
+                  "probability": "1",
+                  "extra_count_fraction": "0"
+                },
+                {
+                  "side": "results",
+                  "form": "item",
+                  "name": "electric-engine-unit",
+                  "amount": "50",
+                  "probability": "1",
+                  "extra_count_fraction": "0"
+                }
+              ]
+            },
+            {
+              "phase": "after-regenerate",
+              "recipe": {
+                "phase": "after-regenerate",
+                "name": "rocket-silo-recycling",
+                "categories": "recycling",
+                "hidden": "true",
+                "unlock_results_false": "true",
+                "looks_generated": "false"
+              },
+              "entries": [
+                {
+                  "side": "ingredients",
+                  "form": "item",
+                  "name": "battery-mk3-equipment",
+                  "amount": "1",
+                  "probability": "1",
+                  "extra_count_fraction": "0"
+                },
+                {
+                  "side": "results",
+                  "form": "item",
+                  "name": "processing-unit",
+                  "amount": "0",
+                  "probability": "1",
+                  "extra_count_fraction": "0.5"
+                },
+                {
+                  "side": "results",
+                  "form": "item",
+                  "name": "stone-furnace",
+                  "amount": "41",
+                  "probability": "1",
+                  "extra_count_fraction": "0"
+                },
+                {
+                  "side": "results",
+                  "form": "item",
+                  "name": "oil-refinery",
+                  "amount": "1008",
+                  "probability": "1",
+                  "extra_count_fraction": "0.5"
+                },
+                {
+                  "side": "results",
+                  "form": "item",
+                  "name": "electric-engine-unit",
+                  "amount": "9",
+                  "probability": "1",
+                  "extra_count_fraction": "0.75"
+                },
+                {
+                  "side": "results",
+                  "form": "item",
+                  "name": "stone-brick",
+                  "amount": "2335",
+                  "probability": "1",
+                  "extra_count_fraction": "0.75"
+                },
+                {
+                  "side": "results",
+                  "form": "item",
+                  "name": "laser-turret",
+                  "amount": "111",
+                  "probability": "1",
+                  "extra_count_fraction": "0.75"
+                }
+              ]
+            },
+            {
+              "phase": "final-measured",
+              "recipe": {
+                "phase": "final-measured",
+                "name": "rocket-silo-recycling",
+                "categories": "recycling",
+                "hidden": "true",
+                "unlock_results_false": "true",
+                "looks_generated": "false"
+              },
+              "entries": [
+                {
+                  "side": "ingredients",
+                  "form": "item",
+                  "name": "battery-mk3-equipment",
+                  "amount": "1",
+                  "probability": "1",
+                  "extra_count_fraction": "0"
+                },
+                {
+                  "side": "results",
+                  "form": "item",
+                  "name": "processing-unit",
+                  "amount": "0",
+                  "probability": "1",
+                  "extra_count_fraction": "0.5"
+                },
+                {
+                  "side": "results",
+                  "form": "item",
+                  "name": "stone-furnace",
+                  "amount": "41",
+                  "probability": "1",
+                  "extra_count_fraction": "0"
+                },
+                {
+                  "side": "results",
+                  "form": "item",
+                  "name": "oil-refinery",
+                  "amount": "1008",
+                  "probability": "1",
+                  "extra_count_fraction": "0.5"
+                },
+                {
+                  "side": "results",
+                  "form": "item",
+                  "name": "electric-engine-unit",
+                  "amount": "9",
+                  "probability": "1",
+                  "extra_count_fraction": "0.75"
+                },
+                {
+                  "side": "results",
+                  "form": "item",
+                  "name": "stone-brick",
+                  "amount": "2335",
+                  "probability": "1",
+                  "extra_count_fraction": "0.75"
+                },
+                {
+                  "side": "results",
+                  "form": "item",
+                  "name": "laser-turret",
+                  "amount": "111",
+                  "probability": "1",
+                  "extra_count_fraction": "0.75"
+                }
+              ]
+            }
+          ],
+          "generated_by_regenerate": true,
+          "generator_records": [
+            {
+              "recipe": "rocket-silo-recycling",
+              "source": "rocket-silo",
+              "reversed": "rocket-silo",
+              "result": "oil-refinery",
+              "amount": "1008"
+            },
+            {
+              "recipe": "rocket-silo-recycling",
+              "source": "rocket-silo",
+              "reversed": "rocket-silo",
+              "result": "stone-brick",
+              "amount": "2335"
+            }
+          ],
+          "source_recipe_final_entries": [
+            {
+              "side": "ingredients",
+              "form": "item",
+              "name": "processing-unit",
+              "amount": "4",
+              "probability": "1",
+              "extra_count_fraction": "0"
+            },
+            {
+              "side": "ingredients",
+              "form": "item",
+              "name": "stone-furnace",
+              "amount": "328",
+              "probability": "1",
+              "extra_count_fraction": "0"
+            },
+            {
+              "side": "ingredients",
+              "form": "item",
+              "name": "oil-refinery",
+              "amount": "8068",
+              "probability": "1",
+              "extra_count_fraction": "0"
+            },
+            {
+              "side": "ingredients",
+              "form": "item",
+              "name": "electric-engine-unit",
+              "amount": "78",
+              "probability": "1",
+              "extra_count_fraction": "0"
+            },
+            {
+              "side": "ingredients",
+              "form": "item",
+              "name": "stone-brick",
+              "amount": "18686",
+              "probability": "1",
+              "extra_count_fraction": "0"
+            },
+            {
+              "side": "ingredients",
+              "form": "item",
+              "name": "laser-turret",
+              "amount": "894",
+              "probability": "1",
+              "extra_count_fraction": "0"
+            },
+            {
+              "side": "results",
+              "form": "item",
+              "name": "battery-mk3-equipment",
+              "amount": "2",
+              "probability": "1",
+              "extra_count_fraction": "0"
+            }
+          ]
+        },
+        {
+          "result": {
+            "recipe": "rocket-silo-recycling",
+            "form": "item",
+            "result": "oil-refinery",
+            "amount": 1008.0
+          },
+          "recipe_history": [
+            {
+              "phase": "before-regenerate",
+              "recipe": {
+                "phase": "before-regenerate",
+                "name": "rocket-silo-recycling",
+                "categories": "recycling",
+                "hidden": "true",
+                "unlock_results_false": "true",
+                "looks_generated": "false"
+              },
+              "entries": [
+                {
+                  "side": "ingredients",
+                  "form": "item",
+                  "name": "battery-mk3-equipment",
+                  "amount": "2",
+                  "probability": "1",
+                  "extra_count_fraction": "0"
+                },
+                {
+                  "side": "results",
+                  "form": "item",
+                  "name": "spoilage",
+                  "amount": "2733",
+                  "probability": "1",
+                  "extra_count_fraction": "0"
+                },
+                {
+                  "side": "results",
+                  "form": "item",
+                  "name": "tree-seed",
+                  "amount": "259",
+                  "probability": "1",
+                  "extra_count_fraction": "0"
+                },
+                {
+                  "side": "results",
+                  "form": "item",
+                  "name": "solar-panel-equipment",
+                  "amount": "25",
+                  "probability": "1",
+                  "extra_count_fraction": "0"
+                },
+                {
+                  "side": "results",
+                  "form": "item",
+                  "name": "explosive-uranium-cannon-shell",
+                  "amount": "270",
+                  "probability": "1",
+                  "extra_count_fraction": "0"
+                },
+                {
+                  "side": "results",
+                  "form": "item",
+                  "name": "electric-engine-unit",
+                  "amount": "50",
+                  "probability": "1",
+                  "extra_count_fraction": "0"
+                }
+              ]
+            },
+            {
+              "phase": "after-regenerate",
+              "recipe": {
+                "phase": "after-regenerate",
+                "name": "rocket-silo-recycling",
+                "categories": "recycling",
+                "hidden": "true",
+                "unlock_results_false": "true",
+                "looks_generated": "false"
+              },
+              "entries": [
+                {
+                  "side": "ingredients",
+                  "form": "item",
+                  "name": "battery-mk3-equipment",
+                  "amount": "1",
+                  "probability": "1",
+                  "extra_count_fraction": "0"
+                },
+                {
+                  "side": "results",
+                  "form": "item",
+                  "name": "processing-unit",
+                  "amount": "0",
+                  "probability": "1",
+                  "extra_count_fraction": "0.5"
+                },
+                {
+                  "side": "results",
+                  "form": "item",
+                  "name": "stone-furnace",
+                  "amount": "41",
+                  "probability": "1",
+                  "extra_count_fraction": "0"
+                },
+                {
+                  "side": "results",
+                  "form": "item",
+                  "name": "oil-refinery",
+                  "amount": "1008",
+                  "probability": "1",
+                  "extra_count_fraction": "0.5"
+                },
+                {
+                  "side": "results",
+                  "form": "item",
+                  "name": "electric-engine-unit",
+                  "amount": "9",
+                  "probability": "1",
+                  "extra_count_fraction": "0.75"
+                },
+                {
+                  "side": "results",
+                  "form": "item",
+                  "name": "stone-brick",
+                  "amount": "2335",
+                  "probability": "1",
+                  "extra_count_fraction": "0.75"
+                },
+                {
+                  "side": "results",
+                  "form": "item",
+                  "name": "laser-turret",
+                  "amount": "111",
+                  "probability": "1",
+                  "extra_count_fraction": "0.75"
+                }
+              ]
+            },
+            {
+              "phase": "final-measured",
+              "recipe": {
+                "phase": "final-measured",
+                "name": "rocket-silo-recycling",
+                "categories": "recycling",
+                "hidden": "true",
+                "unlock_results_false": "true",
+                "looks_generated": "false"
+              },
+              "entries": [
+                {
+                  "side": "ingredients",
+                  "form": "item",
+                  "name": "battery-mk3-equipment",
+                  "amount": "1",
+                  "probability": "1",
+                  "extra_count_fraction": "0"
+                },
+                {
+                  "side": "results",
+                  "form": "item",
+                  "name": "processing-unit",
+                  "amount": "0",
+                  "probability": "1",
+                  "extra_count_fraction": "0.5"
+                },
+                {
+                  "side": "results",
+                  "form": "item",
+                  "name": "stone-furnace",
+                  "amount": "41",
+                  "probability": "1",
+                  "extra_count_fraction": "0"
+                },
+                {
+                  "side": "results",
+                  "form": "item",
+                  "name": "oil-refinery",
+                  "amount": "1008",
+                  "probability": "1",
+                  "extra_count_fraction": "0.5"
+                },
+                {
+                  "side": "results",
+                  "form": "item",
+                  "name": "electric-engine-unit",
+                  "amount": "9",
+                  "probability": "1",
+                  "extra_count_fraction": "0.75"
+                },
+                {
+                  "side": "results",
+                  "form": "item",
+                  "name": "stone-brick",
+                  "amount": "2335",
+                  "probability": "1",
+                  "extra_count_fraction": "0.75"
+                },
+                {
+                  "side": "results",
+                  "form": "item",
+                  "name": "laser-turret",
+                  "amount": "111",
+                  "probability": "1",
+                  "extra_count_fraction": "0.75"
+                }
+              ]
+            }
+          ],
+          "generated_by_regenerate": true,
+          "generator_records": [
+            {
+              "recipe": "rocket-silo-recycling",
+              "source": "rocket-silo",
+              "reversed": "rocket-silo",
+              "result": "oil-refinery",
+              "amount": "1008"
+            },
+            {
+              "recipe": "rocket-silo-recycling",
+              "source": "rocket-silo",
+              "reversed": "rocket-silo",
+              "result": "stone-brick",
+              "amount": "2335"
+            }
+          ],
+          "source_recipe_final_entries": [
+            {
+              "side": "ingredients",
+              "form": "item",
+              "name": "processing-unit",
+              "amount": "4",
+              "probability": "1",
+              "extra_count_fraction": "0"
+            },
+            {
+              "side": "ingredients",
+              "form": "item",
+              "name": "stone-furnace",
+              "amount": "328",
+              "probability": "1",
+              "extra_count_fraction": "0"
+            },
+            {
+              "side": "ingredients",
+              "form": "item",
+              "name": "oil-refinery",
+              "amount": "8068",
+              "probability": "1",
+              "extra_count_fraction": "0"
+            },
+            {
+              "side": "ingredients",
+              "form": "item",
+              "name": "electric-engine-unit",
+              "amount": "78",
+              "probability": "1",
+              "extra_count_fraction": "0"
+            },
+            {
+              "side": "ingredients",
+              "form": "item",
+              "name": "stone-brick",
+              "amount": "18686",
+              "probability": "1",
+              "extra_count_fraction": "0"
+            },
+            {
+              "side": "ingredients",
+              "form": "item",
+              "name": "laser-turret",
+              "amount": "894",
+              "probability": "1",
+              "extra_count_fraction": "0"
+            },
+            {
+              "side": "results",
+              "form": "item",
+              "name": "battery-mk3-equipment",
+              "amount": "2",
+              "probability": "1",
+              "extra_count_fraction": "0"
+            }
+          ]
+        }
+      ],
+      "fluid_explanations": [
+        {
+          "scale": {
+            "recipe": "basic-oil-processing",
+            "position": "fluid: petroleum-gas",
+            "before": 45.0,
+            "multiplier": 45.064377682403,
+            "raw_after": 2027.8969957082
+          },
+          "price": {
+            "position": "fluid: petroleum-gas",
+            "identity": "fluid: thruster-fuel",
+            "rank": 1.0,
+            "reference": "fluid: thruster-fuel",
+            "position_cost": 0.07,
+            "identity_cost": 0.0015533333333333,
+            "target_cost": 0.0015533333333333,
+            "multiplier": 45.064377682403
+          }
+        },
+        {
+          "scale": {
+            "recipe": "advanced-oil-processing",
+            "position": "fluid: petroleum-gas",
+            "before": 55.0,
+            "multiplier": 45.064377682403,
+            "raw_after": 2478.5407725322
+          },
+          "price": {
+            "position": "fluid: petroleum-gas",
+            "identity": "fluid: thruster-fuel",
+            "rank": 1.0,
+            "reference": "fluid: thruster-fuel",
+            "position_cost": 0.07,
+            "identity_cost": 0.0015533333333333,
+            "target_cost": 0.0015533333333333,
+            "multiplier": 45.064377682403
+          }
+        },
+        {
+          "scale": {
+            "recipe": "sulfuric-acid",
+            "position": "fluid: sulfuric-acid",
+            "before": 50.0,
+            "multiplier": 51.520647321429,
+            "raw_after": 2576.0323660714
+          },
+          "price": {
+            "position": "fluid: sulfuric-acid",
+            "identity": "fluid: thruster-oxidizer",
+            "rank": 2.0,
+            "reference": "fluid: thruster-oxidizer",
+            "position_cost": 0.0769375,
+            "identity_cost": 0.0014933333333333,
+            "target_cost": 0.0014933333333333,
+            "multiplier": 51.520647321429
+          }
+        },
+        {
+          "scale": {
+            "recipe": "advanced-thruster-fuel",
+            "position": "fluid: thruster-fuel",
+            "before": 1500.0,
+            "multiplier": 1.0,
+            "raw_after": 1500.0
+          },
+          "price": {
+            "position": "fluid: thruster-fuel",
+            "identity": "fluid: petroleum-gas",
+            "rank": 1.0,
+            "reference": "fluid: petroleum-gas",
+            "position_cost": 0.0015533333333333,
+            "identity_cost": 0.07,
+            "target_cost": 0.07,
+            "multiplier": 1.0
+          }
+        },
+        {
+          "scale": {
+            "recipe": "advanced-thruster-oxidizer",
+            "position": "fluid: thruster-oxidizer",
+            "before": 1500.0,
+            "multiplier": 1.0,
+            "raw_after": 1500.0
+          },
+          "price": {
+            "position": "fluid: thruster-oxidizer",
+            "identity": "fluid: sulfuric-acid",
+            "rank": 2.0,
+            "reference": "fluid: sulfuric-acid",
+            "position_cost": 0.0014933333333333,
+            "identity_cost": 0.0769375,
+            "target_cost": 0.0769375,
+            "multiplier": 1.0
+          }
+        }
+      ],
+      "fish_group_mechanics_key": "balance-gun-turret: __balance-mechanics-ammo: __chemical-fuel: __combat-encounter: planet: gleba__spawn__gleba-spawner-small__0__combat-encounter: planet: gleba__spawn__gleba-spawner-small__1__combat-encounter: planet: gleba__spawn__gleba-spawner-small__2__combat-encounter: planet: gleba__spawn__gleba-spawner-small__3__combat-encounter: planet: gleba__spawn__gleba-spawner-small__4__combat-encounter: planet: gleba__spawn__gleba-spawner-small__5__combat-encounter: planet: gleba__spawn__gleba-spawner__0__combat-encounter: planet: gleba__spawn__gleba-spawner__1__combat-encounter: planet: gleba__spawn__gleba-spawner__2__combat-encounter: planet: gleba__spawn__gleba-spawner__3__combat-encounter: planet: gleba__spawn__gleba-spawner__4__combat-encounter: planet: gleba__spawn__gleba-spawner__5__combat-encounter: planet: nauvis__spawn__biter-spawner__0__combat-encounter: planet: nauvis__spawn__biter-spawner__1__combat-encounter: planet: nauvis__spawn__biter-spawner__2__combat-encounter: planet: nauvis__spawn__biter-spawner__3__combat-encounter: planet: nauvis__spawn__biter-spawner__4__combat-encounter: planet: nauvis__spawn__biter-spawner__5__combat-encounter: planet: nauvis__spawn__spitter-spawner__0__combat-encounter: planet: nauvis__spawn__spitter-spawner__1__combat-encounter: planet: nauvis__spawn__spitter-spawner__2__combat-encounter: planet: nauvis__spawn__spitter-spawner__3__combat-encounter: planet: nauvis__spawn__spitter-spawner__4__combat-encounter: planet: nauvis__spawn__spitter-spawner__5__energy-source-burner: chemical_2_0__energy-source-burner: chemical_2_1__energy-source-electric-production: __entity-rocket-silo: rocket-silo__item: agricultural-science-pack__item: automation-science-pack__item: chemical-science-pack__item: cryogenic-science-pack__item: electromagnetic-science-pack__item: logistic-science-pack__item: metallurgic-science-pack__item: military-science-pack__item: production-science-pack__item: promethium-science-pack__item: space-science-pack__item: utility-science-pack__space-connection-asteroids: aquilo-solar-system-edge__space-connection-asteroids: fulgora-aquilo__space-connection-asteroids: gleba-aquilo__space-connection-asteroids: gleba-fulgora__space-connection-asteroids: nauvis-fulgora__space-connection-asteroids: nauvis-gleba__space-connection-asteroids: nauvis-vulcanus__space-connection-asteroids: solar-system-edge-shattered-planet__space-connection-asteroids: vulcanus-gleba",
+      "fish_group_members": [
+        {
+          "material": "item: raw-fish",
+          "original_rank": 1,
+          "final_rank": 3,
+          "cost": 3.0
+        },
+        {
+          "material": "item: jellynut",
+          "original_rank": 2,
+          "final_rank": 5,
+          "cost": 0.02
+        },
+        {
+          "material": "item: jelly",
+          "original_rank": 3,
+          "final_rank": 2,
+          "cost": 0.0425
+        },
+        {
+          "material": "item: yumako",
+          "original_rank": 4,
+          "final_rank": 4,
+          "cost": 0.02
+        },
+        {
+          "material": "item: yumako-mash",
+          "original_rank": 5,
+          "final_rank": 1,
+          "cost": 0.085
+        }
+      ],
+      "fish_group_prices": [
+        {
+          "position": "item: assembling-machine-3",
+          "identity": "item: raw-fish",
+          "rank": 3.0,
+          "reference": "item: jelly",
+          "position_cost": 103.21773333333,
+          "identity_cost": 3.0,
+          "target_cost": 0.0425,
+          "multiplier": 2428.6525490196
+        },
+        {
+          "position": "item: coal",
+          "identity": "item: yumako-mash",
+          "rank": 1.0,
+          "reference": "item: raw-fish",
+          "position_cost": 1.0,
+          "identity_cost": 0.085,
+          "target_cost": 3.0,
+          "multiplier": 1.0
+        },
+        {
+          "position": "item: iron-bacteria",
+          "identity": "item: jellynut",
+          "rank": 5.0,
+          "reference": "item: yumako-mash",
+          "position_cost": 0.28208333333333,
+          "identity_cost": 0.02,
+          "target_cost": 0.085,
+          "multiplier": 3.3186274509804
+        },
+        {
+          "position": "item: medium-electric-pole",
+          "identity": "item: jelly",
+          "rank": 2.0,
+          "reference": "item: jellynut",
+          "position_cost": 1.80025,
+          "identity_cost": 0.0425,
+          "target_cost": 0.02,
+          "multiplier": 90.0125
+        },
+        {
+          "position": "item: metallic-asteroid-chunk",
+          "identity": "item: yumako",
+          "rank": 4.0,
+          "reference": "item: yumako",
+          "position_cost": 1.0,
+          "identity_cost": 0.02,
+          "target_cost": 0.02,
+          "multiplier": 50.0
+        }
+      ],
+      "fish_and_jelly_paths": [
+        {
+          "identity": "item: raw-fish",
+          "mechanic": "item: chemical-science-pack",
+          "path": "item: raw-fish-trav -> item: spoilage -> recipe: biosulfur -> orand: recipe: biosulfur --> item: sulfur -> item: sulfur -> base: item: sulfur --> recipe: chemical-science-pack -> head: item: sulfur --> recipe: chemical-science-pack -> recipe: chemical-science-pack -> orand: recipe: chemical-science-pack --> item: chemical-science-pack"
+        },
+        {
+          "identity": "item: raw-fish",
+          "mechanic": "energy-source-burner: chemical_2_0",
+          "path": "item: raw-fish-trav -> item: spoilage -> recipe: biosulfur -> orand: recipe: biosulfur --> item: sulfur -> item: sulfur -> base: item: sulfur --> recipe: coal-synthesis -> head: item: sulfur --> recipe: coal-synthesis -> recipe: coal-synthesis -> orand: recipe: coal-synthesis --> item: coal -> item: coal -> fuel-category: chemical__0 -> energy-source-burner: chemical_2_0"
+        },
+        {
+          "identity": "item: jelly",
+          "mechanic": "energy-source-burner: chemical_2_0",
+          "path": "item: jelly-trav -> fuel-category: chemical__0 -> energy-source-burner: chemical_2_0"
+        },
+        {
+          "identity": "item: jelly",
+          "mechanic": "item: chemical-science-pack",
+          "path": "item: jelly-trav -> item: spoilage -> recipe: biosulfur -> orand: recipe: biosulfur --> item: sulfur -> item: sulfur -> base: item: sulfur --> recipe: chemical-science-pack -> head: item: sulfur --> recipe: chemical-science-pack -> recipe: chemical-science-pack -> orand: recipe: chemical-science-pack --> item: chemical-science-pack"
+        }
+      ]
+    },
+    {
+      "name": "sa--cost-window-experiment@2",
+      "observer_control": {
+        "metrics": true,
+        "mappings": true,
+        "prices": true,
+        "scales": true,
+        "largest_results": true
+      },
+      "attempts": 1,
+      "rejected_built_attempts": 0,
+      "final_verdict_ok": true,
+      "reported_item_rows_gt1000": 2,
+      "corrected_ordinary_item_rows_gt1000": 1,
+      "generated_recycling_rows_previously_missed": [
+        {
+          "recipe": "battery-mk3-equipment-recycling",
+          "form": "item",
+          "result": "yumako-mash",
+          "amount": 3497.0
+        }
+      ],
+      "final_item_placements_exceeding_cheap_window": [
+        {
+          "position": "item: rocket-silo",
+          "identity": "item: plastic-bar",
+          "position_cost": 6220.8708333333,
+          "identity_cost": 0.36208333333333,
+          "useless": true,
+          "ratio": 17180.771001150813
+        },
+        {
+          "position": "item: recycler",
+          "identity": "item: iron-gear-wheel",
+          "position_cost": 161.25145833333,
+          "identity_cost": 0.2415,
+          "useless": true,
+          "ratio": 667.7079020013665
+        },
+        {
+          "position": "item: overgrowth-yumako-soil",
+          "identity": "item: iron-plate",
+          "position_cost": 72.97,
+          "identity_cost": 0.2215,
+          "useless": true,
+          "ratio": 329.4356659142212
+        },
+        {
+          "position": "item: tesla-ammo",
+          "identity": "item: carbon-fiber",
+          "position_cost": 182.5175,
+          "identity_cost": 1.29,
+          "useless": true,
+          "ratio": 141.48643410852713
+        },
+        {
+          "position": "item: radar",
+          "identity": "item: iron-stick",
+          "position_cost": 7.329375,
+          "identity_cost": 0.08325,
+          "useless": true,
+          "ratio": 88.04054054054053
+        },
+        {
+          "position": "item: passive-provider-chest",
+          "identity": "item: ice",
+          "position_cost": 9.9785416666667,
+          "identity_cost": 0.13,
+          "useless": true,
+          "ratio": 76.75801282051307
+        },
+        {
+          "position": "item: assembling-machine-2",
+          "identity": "item: copper-cable",
+          "position_cost": 10.26575,
+          "identity_cost": 0.14025,
+          "useless": true,
+          "ratio": 73.19607843137254
+        },
+        {
+          "position": "item: foundry",
+          "identity": "item: advanced-circuit",
+          "position_cost": 228.05625,
+          "identity_cost": 3.2080666666667,
+          "useless": true,
+          "ratio": 71.08837617672044
+        },
+        {
+          "position": "item: capture-robot-rocket",
+          "identity": "item: tungsten-ore",
+          "position_cost": 70.727841666667,
+          "identity_cost": 1.0,
+          "useless": true,
+          "ratio": 70.727841666667
+        },
+        {
+          "position": "item: uranium-fuel-cell",
+          "identity": "item: calcite",
+          "position_cost": 40.450463510848,
+          "identity_cost": 0.625,
+          "useless": true,
+          "ratio": 64.72074161735681
+        }
+      ],
+      "final_matching_call": [
+        3
+      ],
+      "large_item_explanations": [
+        {
+          "result": {
+            "recipe": "rocket-silo",
+            "form": "item",
+            "result": "plastic-bar",
+            "amount": 17181.0
+          },
+          "price": {
+            "position": "item: rocket-silo",
+            "identity": "item: plastic-bar",
+            "group": "",
+            "rank": null,
+            "reference": "item: plastic-bar",
+            "position_cost": 6220.8708333333,
+            "identity_cost": 0.36208333333333,
+            "target_cost": 0.36208333333333,
+            "multiplier": 17180.771001151
+          },
+          "raw_chain": [
+            {
+              "position": "item: piercing-shotgun-shell",
+              "identity": "item: plastic-bar",
+              "position_cost": 2.36295,
+              "identity_cost": 0.36208333333333,
+              "useless": true,
+              "ratio": 6.525983889528254
+            },
+            {
+              "position": "item: plastic-bar",
+              "identity": "item: inserter",
+              "position_cost": 0.36208333333333,
+              "identity_cost": 1.344375,
+              "useless": false,
+              "ratio": 0.26933209359987353
+            },
+            {
+              "position": "item: inserter",
+              "identity": "item: piercing-rounds-magazine",
+              "position_cost": 1.344375,
+              "identity_cost": 1.87975,
+              "useless": false,
+              "ratio": 0.7151881899188722
+            },
+            {
+              "position": "item: piercing-rounds-magazine",
+              "identity": "item: iron-ore",
+              "position_cost": 1.87975,
+              "identity_cost": 0.045,
+              "useless": false,
+              "ratio": 41.772222222222226
+            },
+            {
+              "position": "item: iron-ore",
+              "identity": "item: decider-combinator",
+              "position_cost": 0.045,
+              "identity_cost": 4.6335,
+              "useless": false,
+              "ratio": 0.009711880867594691
+            },
+            {
+              "position": "item: decider-combinator",
+              "identity": "item: roboport",
+              "position_cost": 4.6335,
+              "identity_cost": 178.589,
+              "useless": false,
+              "ratio": 0.02594504700737447
+            },
+            {
+              "position": "item: roboport",
+              "identity": "item: rocket-silo",
+              "position_cost": 178.589,
+              "identity_cost": 6220.8708333333,
+              "useless": false,
+              "ratio": 0.02870803859856185
+            },
+            {
+              "position": "item: rocket-silo",
+              "identity": "item: supercapacitor",
+              "position_cost": 6220.8708333333,
+              "identity_cost": 158.0825,
+              "useless": true,
+              "ratio": 39.3520524620581
+            }
+          ],
+          "original_batch": 1.0,
+          "raw_chain_steps": 8,
+          "raw_chain_each_pair_within_cost_window": true
+        },
+        {
+          "result": {
+            "recipe": "battery-mk3-equipment-recycling",
+            "form": "item",
+            "result": "yumako-mash",
+            "amount": 3497.0
+          },
+          "recipe_history": [
+            {
+              "phase": "before-regenerate",
+              "recipe": null,
+              "entries": null
+            },
+            {
+              "phase": "after-regenerate",
+              "recipe": {
+                "phase": "after-regenerate",
+                "name": "battery-mk3-equipment-recycling",
+                "categories": "recycling",
+                "hidden": "true",
+                "unlock_results_false": "true",
+                "looks_generated": "false"
+              },
+              "entries": [
+                {
+                  "side": "ingredients",
+                  "form": "item",
+                  "name": "spidertron",
+                  "amount": "1",
+                  "probability": "1",
+                  "extra_count_fraction": "0"
+                },
+                {
+                  "side": "results",
+                  "form": "item",
+                  "name": "lithium-plate",
+                  "amount": "0",
+                  "probability": "1",
+                  "extra_count_fraction": "0.25"
+                },
+                {
+                  "side": "results",
+                  "form": "item",
+                  "name": "yumako-mash",
+                  "amount": "3497",
+                  "probability": "1",
+                  "extra_count_fraction": "0"
+                }
+              ]
+            },
+            {
+              "phase": "final-measured",
+              "recipe": {
+                "phase": "final-measured",
+                "name": "battery-mk3-equipment-recycling",
+                "categories": "recycling",
+                "hidden": "true",
+                "unlock_results_false": "true",
+                "looks_generated": "false"
+              },
+              "entries": [
+                {
+                  "side": "ingredients",
+                  "form": "item",
+                  "name": "spidertron",
+                  "amount": "1",
+                  "probability": "1",
+                  "extra_count_fraction": "0"
+                },
+                {
+                  "side": "results",
+                  "form": "item",
+                  "name": "lithium-plate",
+                  "amount": "0",
+                  "probability": "1",
+                  "extra_count_fraction": "0.25"
+                },
+                {
+                  "side": "results",
+                  "form": "item",
+                  "name": "yumako-mash",
+                  "amount": "3497",
+                  "probability": "1",
+                  "extra_count_fraction": "0"
+                }
+              ]
+            }
+          ],
+          "generated_by_regenerate": true,
+          "generator_records": [
+            {
+              "recipe": "battery-mk3-equipment-recycling",
+              "source": "battery-mk3-equipment",
+              "reversed": "battery-mk3-equipment",
+              "result": "yumako-mash",
+              "amount": "3497"
+            }
+          ],
+          "source_recipe_final_entries": [
+            {
+              "side": "ingredients",
+              "form": "item",
+              "name": "lithium-plate",
+              "amount": "1",
+              "probability": "1",
+              "extra_count_fraction": "0"
+            },
+            {
+              "side": "ingredients",
+              "form": "item",
+              "name": "yumako-mash",
+              "amount": "13988",
+              "probability": "1",
+              "extra_count_fraction": "0"
+            },
+            {
+              "side": "results",
+              "form": "item",
+              "name": "spidertron",
+              "amount": "1",
+              "probability": "1",
+              "extra_count_fraction": "0"
+            }
+          ]
+        }
+      ],
+      "fluid_explanations": [
+        {
+          "scale": {
+            "recipe": "fluoroketone-cooling",
+            "position": "fluid: fluoroketone-cold",
+            "before": 10.0,
+            "multiplier": 158.34098360656,
+            "raw_after": 1583.4098360656
+          },
+          "price": {
+            "position": "fluid: fluoroketone-cold",
+            "identity": "fluid: molten-iron",
+            "rank": null,
+            "reference": "fluid: molten-iron",
+            "position_cost": 1.44882,
+            "identity_cost": 0.00915,
+            "target_cost": 0.00915,
+            "multiplier": 158.34098360656
+          }
+        },
+        {
+          "scale": {
+            "recipe": "basic-oil-processing",
+            "position": "fluid: petroleum-gas",
+            "before": 45.0,
+            "multiplier": 45.064377682403,
+            "raw_after": 2027.8969957082
+          },
+          "price": {
+            "position": "fluid: petroleum-gas",
+            "identity": "fluid: thruster-fuel",
+            "rank": 1.0,
+            "reference": "fluid: thruster-fuel",
+            "position_cost": 0.07,
+            "identity_cost": 0.0015533333333333,
+            "target_cost": 0.0015533333333333,
+            "multiplier": 45.064377682403
+          }
+        },
+        {
+          "scale": {
+            "recipe": "advanced-oil-processing",
+            "position": "fluid: petroleum-gas",
+            "before": 55.0,
+            "multiplier": 45.064377682403,
+            "raw_after": 2478.5407725322
+          },
+          "price": {
+            "position": "fluid: petroleum-gas",
+            "identity": "fluid: thruster-fuel",
+            "rank": 1.0,
+            "reference": "fluid: thruster-fuel",
+            "position_cost": 0.07,
+            "identity_cost": 0.0015533333333333,
+            "target_cost": 0.0015533333333333,
+            "multiplier": 45.064377682403
+          }
+        },
+        {
+          "scale": {
+            "recipe": "sulfuric-acid",
+            "position": "fluid: sulfuric-acid",
+            "before": 50.0,
+            "multiplier": 51.520647321429,
+            "raw_after": 2576.0323660714
+          },
+          "price": {
+            "position": "fluid: sulfuric-acid",
+            "identity": "fluid: thruster-oxidizer",
+            "rank": 2.0,
+            "reference": "fluid: thruster-oxidizer",
+            "position_cost": 0.0769375,
+            "identity_cost": 0.0014933333333333,
+            "target_cost": 0.0014933333333333,
+            "multiplier": 51.520647321429
+          }
+        },
+        {
+          "scale": {
+            "recipe": "advanced-thruster-fuel",
+            "position": "fluid: thruster-fuel",
+            "before": 1500.0,
+            "multiplier": 1.0,
+            "raw_after": 1500.0
+          },
+          "price": {
+            "position": "fluid: thruster-fuel",
+            "identity": "fluid: petroleum-gas",
+            "rank": 2.0,
+            "reference": "fluid: sulfuric-acid",
+            "position_cost": 0.0015533333333333,
+            "identity_cost": 0.07,
+            "target_cost": 0.0769375,
+            "multiplier": 1.0
+          }
+        },
+        {
+          "scale": {
+            "recipe": "advanced-thruster-oxidizer",
+            "position": "fluid: thruster-oxidizer",
+            "before": 1500.0,
+            "multiplier": 1.0,
+            "raw_after": 1500.0
+          },
+          "price": {
+            "position": "fluid: thruster-oxidizer",
+            "identity": "fluid: sulfuric-acid",
+            "rank": 3.0,
+            "reference": "fluid: lubricant",
+            "position_cost": 0.0014933333333333,
+            "identity_cost": 0.0769375,
+            "target_cost": 0.025,
+            "multiplier": 1.0
+          }
+        }
+      ]
+    }
+  ],
+  "frozen_source_hashes": {
+    "src/config/constants.lua": "fdaad5428e6e63bbc6611555b8987b0e34265bb5b335b8e08a01c52673b52123",
+    "src/config/init.lua": "699dc6fef409401ecde567f84b5b03865b18c38d7a4ec774ffc690f53ea74713",
+    "src/randomizations/unified/first-pass.lua": "035afb3d31f6dd06a5967dd2905c2d2114d4f9b63b10c0e2db461979fd0768d8",
+    "src/randomizations/unified/item-fluid.lua": "936ef0bf7ba0b786bb547d161ce8d4f856f231148646f55970ecf89c3d563877",
+    "src/randomizations/unified/handlers/item.lua": "9bab58b8661e6e868cb0ee827f392adb1bec6529cbf799ed5ca1d85a7f84656a",
+    "src/randomizations/unified/skeleton/monotone-matching.lua": "686cd7d58f9e0eb9b4d9b712e559315cb8566ad9d09a03db3aaa6c2697f028eb",
+    "src/prototypes/recipes/recycling.lua": "927795209a019ec8432649ca0f5bed295742a2a06c6f095a5e36d29ca2879507",
+    "src/prototypes/recipes/recipe-item-amounts.lua": "835f051da6ce8901ed0c0e718d0b7a768177ffc4a7fae957d41ebb7444bed26f",
+    "src/pipeline/data-final-fixes.lua": "93f034ab941fb6baeea31db039c90f272cfa23a77e0d55419a1cbcb75fe00108"
+  },
+  "game_data_verification": {
+    "base_recipe": "/Applications/factorio.app/Contents/data/base/prototypes/recipe.lua:178 (advanced oil: petroleum-gas 55); :2205 (rocket-silo result 1)",
+    "space_age_recipe": "/Applications/factorio.app/Contents/data/space-age/prototypes/recipe.lua:1183 and :1223 (advanced thruster results 1500); :2446 (fluoroketone cooling result 10)",
+    "recycling": "/Applications/factorio.app/Contents/data/recycler/recycling.lua:117 (denominator 4 * result_count * ingredient.result_count; floor and extra fraction)",
+    "fish_spoil": "/Applications/factorio.app/Contents/data/space-age/base-data-updates.lua:832-833 (raw fish spoils to spoilage)",
+    "jelly_spoil": "/Applications/factorio.app/Contents/data/space-age/prototypes/item.lua:833-847 (jelly fuel and spoilage properties)"
+  },
+  "limits": [
+    "Same frozen source as the retry investigation, not the concurrently edited workspace.",
+    "Two seeds are enough to reproduce these examples; no broad frequency estimate or new randomness-quality measurement.",
+    "Observers replayed twice and exactly matched baseline metrics, mappings, prices, scale traces, and largest-result rows in both seeds.",
+    "The corrected ordinary-item counts exclude generated recycling using generated_names(data.raw, old_data_raw) provenance rather than the old name-shape test.",
+    "Original batch figures come from actual pre-scaling entries; installed data corroborates unchanged recipe batch sizes.",
+    "All added runtime observations were confined to scratch snapshots. No cost cap, pricing policy, matching behavior, or production code was changed."
+  ],
+  "reproduction": {
+    "runner_python": "from pathlib import Path\nimport importlib.util, sys, tempfile, shutil, json, hashlib\nrepo=Path.cwd()\nspec=importlib.util.spec_from_file_location('amount_trace_runner',repo/'dev/run-tests.py'); runner=importlib.util.module_from_spec(spec);sys.modules[spec.name]=runner;spec.loader.exec_module(runner)\nspec=importlib.util.spec_from_file_location('amount_trace_probe',repo/'dev/experiments/test-item-cost-window.py'); probe=importlib.util.module_from_spec(spec);spec.loader.exec_module(probe)\noriginal=Path('/var/folders/g1/mv1c5tvx42v1974c7d004hf40000gn/T/cost-retry-fixed-7yjqgh62/window-4')\nwork=Path(tempfile.mkdtemp(prefix='item-amount-retrace-')); source=work/'source'\nrunner.snapshot(str(source),None,False,str(original))\nshutil.copyfile('/private/tmp/test-item-amount-retrace.lua',source/'dev/experiments/test-item-amount-retrace.lua')\ndef patch(name,old,new):\n p=source/name;s=p.read_text();assert s.count(old)==1,(name,old);p.write_text(s.replace(old,new))\nfor name in ['src/randomizations/unified/first-pass.lua','src/randomizations/unified/handlers/item.lua','src/pipeline/data-final-fixes.lua']:\n p=source/name;p.write_text('local amount_trace = require(\"dev/experiments/test-item-amount-retrace\")\\n'+p.read_text())\nf='src/randomizations/unified/first-pass.lua'\npatch(f,'        realize = function(assignment)','        realize = function(assignment)\\n            local trace_call = amount_trace.assignment(split_graph, assignment, \"raw\", material_costs.costs)')\npatch(f,'            return realized','            amount_trace.assignment(split_graph, realized, \"realized\", material_costs.costs, trace_call)\\n            return realized')\npatch(f,'        local open = { trav }','        local trace_parents = {}\\n        local open = { trav }')\npatch(f,'                trav_to_mechanics[key(trav)][mechanic_key] = true','                amount_trace.mechanic(split_graph, trav, next_node, mechanic_key, trace_parents)\\n                trav_to_mechanics[key(trav)][mechanic_key] = true')\npatch(f,'                            table.insert(open, depnode)','                            trace_parents[key(depnode)] = key(next_node)\\n                            table.insert(open, depnode)')\npatch(f,'    return {\\n        slot_to_trav = slot_to_trav,','    amount_trace.groups(split_graph, mechanics_sets_to_ordered, mechanics_sets_to_nodes, trav_to_mechanics_key, material_costs.costs)\\n    return {\\n        slot_to_trav = slot_to_trav,')\nf='src/randomizations/unified/handlers/item.lua'\npatch(f,'                                            for _, amount_key in pairs({\"amount\", \"amount_min\", \"amount_max\"}) do','                                            amount_trace.scaled(recipe.name, material_property, position, identity, ing_or_prod, exact_multiplier)\\n                                            for _, amount_key in pairs({\"amount\", \"amount_min\", \"amount_max\"}) do') if False else None\np=source/f;s=p.read_text();a='                                            for _, amount_key in pairs({\"amount\", \"amount_min\", \"amount_max\"}) do';assert s.count(a)==2;p.write_text(s.replace(a,'                                            amount_trace.scaled(recipe.name, material_property, position, identity, ing_or_prod, exact_multiplier)\\n'+a,1))\nf='src/pipeline/data-final-fixes.lua'\npatch(f,'        recycling.regenerate(old_data_raw)','        amount_trace.snapshot(\"before-regenerate\", data.raw, old_data_raw)\\n        recycling.regenerate(old_data_raw)\\n        amount_trace.snapshot(\"after-regenerate\", data.raw, old_data_raw)')\npatch(f,'cost_window_probe.results(data.raw, recycling.looks_generated)','amount_trace.snapshot(\"final-measured\", data.raw, old_data_raw)\\ncost_window_probe.results(data.raw, recycling.looks_generated)')\nf='src/prototypes/recipes/recycling.lua'\npatch(f,'            local recipe = generated[recycling_name].recipe','            local recipe = generated[recycling_name].recipe\\n            for _, product in pairs(recipe.results or {}) do\\n                if (product.amount or 0) > 1000 then\\n                    log(table.concat({\"AMOUNTTRACE_REGENERATED\", recycling_name, tostring(generated[recycling_name].source), tostring(generated[recycling_name].reversed), product.name, tostring(product.amount)}, \"\\\\t\"))\\n                end\\n            end')\nrunner.CACHE_DIR=str(work/'runs');print('RETRACE SOURCE',source,flush=True)\ncode=runner.main(['unified','--dir',str(source),'--modset','sa','--only','cost-window-experiment','--jobs','2'])\nroot=(Path(runner.CACHE_DIR)/'latest').resolve();out=Path('/private/tmp/item-amount-retrace-2-evidence');out.mkdir(exist_ok=True)\nreport={'source':str(source),'original_source':str(original),'runs':[]}\ncontrol=json.load(open('/private/tmp/cost-retry-fixed-evidence/results.json'))\nfor folder in sorted((root/'runs').iterdir()):\n dest=out/folder.name;dest.mkdir(exist_ok=True);shutil.copyfile(folder/'create.log',dest/'create.log')\n row=probe.parse_run(dest);row.update(name=folder.name,window=4)\n before=next(x for x in control['runs'] if x['name']==folder.name and x['window']==4)\n row['observer_control']={key:row[key]==before[key] for key in ['metrics','mappings','prices','scales','largest_results']}\n report['runs'].append(row)\nreport['hashes']={str(p.relative_to(original)):hashlib.sha256(p.read_bytes()).hexdigest() for p in original.rglob('*.lua') if p.is_file()}\n(out/'results.json').write_text(json.dumps(report,indent=2)+'\\n');shutil.copyfile(root/'summary.txt',out/'summary.txt');print('SAVED',out,flush=True)\nsys.exit(code)\n",
+    "probe_lua": "local gutils = require(\"src/lib/graph/graph-utils\")\nlocal item_fluid = require(\"src/randomizations/unified/item-fluid\")\nlocal recycling = require(\"src/prototypes/recipes/recycling\")\nlocal trace = {}\nlocal call = 0\nlocal function emit(marker, ...)\n    local out = {marker}\n    for _, value in ipairs({...}) do\n        table.insert(out, tostring(value))\n    end\n    log(table.concat(out, \"\\t\"))\nend\nlocal function material(graph, node_key)\n    local found = item_fluid.material_of_node(graph, graph.nodes[node_key])\n    return found ~= nil and item_fluid.material_key(found) or \"\"\nend\ntrace.assignment = function(graph, assignment, phase, costs, call_id)\n    if phase == \"raw\" then\n        call = call + 1\n        call_id = call\n    end\n    for slot_key, trav_key in pairs(assignment) do\n        local position = material(graph, slot_key)\n        local identity = material(graph, trav_key)\n        if position ~= \"\" and identity ~= \"\" then\n            emit(\"AMOUNTTRACE_ASSIGN\", call_id, phase, position, identity,\n                costs[position] or \"\", costs[identity] or \"\",\n                item_fluid.is_useless_material(identity))\n        end\n    end\n    return call_id\nend\ntrace.groups = function(graph, originals, finals, keys, costs)\n    local groups = {}\n    for group_key, _ in pairs(originals) do table.insert(groups, group_key) end\n    table.sort(groups)\n    for group_id, group_key in ipairs(groups) do\n        emit(\"AMOUNTTRACE_GROUP\", group_id, group_key)\n        for original_rank, slot_key in ipairs(originals[group_key]) do\n            local trav_key = graph.nodes[slot_key].old_trav\n            emit(\"AMOUNTTRACE_MEMBER\", group_id, material(graph, slot_key), original_rank,\n                (finals[group_key] or {})[trav_key] or \"\", costs[material(graph, slot_key)] or \"\")\n        end\n    end\nend\ntrace.mechanic = function(graph, trav, node, mechanic, parents)\n    local identity = material(graph, gutils.key(trav))\n    if identity ~= \"item: raw-fish\" and identity ~= \"item: jelly\" then return end\n    local path = {gutils.key(node)}\n    local current = gutils.key(node)\n    while parents[current] ~= nil do\n        current = parents[current]\n        table.insert(path, 1, current)\n    end\n    emit(\"AMOUNTTRACE_PATH\", identity, mechanic, table.concat(path, \" -> \"))\nend\ntrace.scaled = function(recipe, side, position, identity, entry, multiplier)\n    local amount = entry.amount or math.max(entry.amount_min or 0, entry.amount_max or 0)\n    if amount * multiplier > 1000 then\n        emit(\"AMOUNTTRACE_SCALE\", recipe, side, item_fluid.material_key(position),\n            item_fluid.material_key(identity), amount, multiplier, amount * multiplier)\n    end\nend\ntrace.snapshot = function(phase, raw, old_raw)\n    local generated = recycling.generated_names(raw, old_raw)\n    for name, recipe in pairs(raw.recipe) do\n        local interesting = false\n        for _, side in ipairs({\"ingredients\", \"results\"}) do\n            for _, entry in pairs(recipe[side] or {}) do\n                if (entry.amount or entry.amount_max or 0) > 1000 then interesting = true end\n            end\n        end\n        if interesting then\n            emit(\"AMOUNTTRACE_PROVENANCE\", phase, name, generated[name] == true)\n            emit(\"AMOUNTTRACE_RECIPE\", phase, name, table.concat(recipe.categories or {}, \",\"),\n                recipe.hidden or false, recipe.unlock_results == false, recycling.looks_generated(recipe))\n            for _, side in ipairs({\"ingredients\", \"results\"}) do\n                for _, entry in pairs(recipe[side] or {}) do\n                    emit(\"AMOUNTTRACE_ENTRY\", phase, name, side, entry.type or \"item\", entry.name,\n                        entry.amount or entry.amount_max or 0, entry.probability or 1, entry.extra_count_fraction or 0)\n                end\n            end\n        end\n    end\nend\nreturn trace\n",
+    "analysis_python": "import json\nfrom pathlib import Path\nreport=json.load(open('/private/tmp/item-amount-retrace-2-evidence/results.json'))\nfor run in report['runs']:\n text=Path(run['log']).read_text();calls={};groups={};members={};paths=[];entries={};recipes={};scales=[]\n for line in text.splitlines():\n  if 'AMOUNTTRACE_' not in line:continue\n  fields=line[line.index('AMOUNTTRACE_'):].split('\\t');tag,*f=fields\n  if tag=='AMOUNTTRACE_ASSIGN':\n   call,phase,position,identity,pc,ic,useless=f\n   calls.setdefault(int(call),{}).setdefault(phase,{})[position]={'identity':identity,'position_cost':float(pc) if pc else None,'identity_cost':float(ic) if ic else None,'useless':useless=='true'}\n  elif tag=='AMOUNTTRACE_GROUP':groups[f[0]]=f[1]\n  elif tag=='AMOUNTTRACE_MEMBER':\n   gid,material,original,final,cost=f\n   members.setdefault(gid,[]).append({'material':material,'original_rank':int(original),'final_rank':int(final) if final else None,'cost':float(cost) if cost else None})\n  elif tag=='AMOUNTTRACE_PATH':paths.append(dict(zip(['identity','mechanic','path'],f)))\n  elif tag=='AMOUNTTRACE_RECIPE':recipes[(f[0],f[1])]=dict(zip(['phase','name','categories','hidden','unlock_results_false','looks_generated'],f))\n  elif tag=='AMOUNTTRACE_ENTRY':entries.setdefault((f[0],f[1]),[]).append(dict(zip(['side','form','name','amount','probability','extra_count_fraction'],f[2:])))\n  elif tag=='AMOUNTTRACE_SCALE':scales.append(dict(zip(['recipe','side','position','identity','before','multiplier','after'],f)))\n final={m['position']:m['identity'] for m in run['mappings']}\n candidates=[n for n,v in calls.items() if all(v['realized'][p]['identity']==i for p,i in final.items())]\n print('\\n',run['name'],'CONTROL',run['observer_control'],'CALLS',len(calls),'FINALCALLS',candidates)\n last=candidates[-1];raw=calls[last]['raw'];realized=calls[last]['realized']\n run['trace']={'final_matching_calls':candidates,'final_raw':raw,'final_realized':realized,'groups':groups,'members':members,'paths':paths,'large_entries':[],'scales':scales}\n for row in run['largest_results']:\n  if row['form']!='item' or row['amount']<=1000:continue\n  print('RESULT',row)\n  price=next((p for p in run['prices'] if p['identity']=='item: '+row['result']),None)\n  if price and not 'recycling' in row['recipe']:\n   position=price['position'];identity=price['identity'];print('PRICE',{k:v for k,v in price.items() if k!='group'})\n   # Identity starts at another position in the raw permutation; walk forward to its realized destination.\n   start=next(p for p,v in raw.items() if v['identity']==identity)\n   chain=[];current=start;seen=set()\n   while current not in seen:\n    seen.add(current);v=raw[current];pc=v['position_cost'];ic=v['identity_cost'];chain.append({'position':current,**v,'ratio':pc/ic if pc is not None and ic else None})\n    if current==position:break\n    current=v['identity']\n   print('RAW CHAIN',chain)\n   run['trace']['large_entries'].append({'result':row,'price':price,'raw_chain':chain,'original_batch':next(s['before'] for s in run['scales'] if s['recipe']==row['recipe'])})\n   if price['group']:\n    gid=next(k for k,v in groups.items() if v==price['group']);print('RANK MEMBERS',members[gid]);run['trace']['large_entries'][-1]['rank_members']=members[gid]\n  else:\n   history=[]\n   for phase in ['before-regenerate','after-regenerate','final-measured']:\n    k=(phase,row['recipe']);print(phase,recipes.get(k),entries.get(k));history.append({'phase':phase,'recipe':recipes.get(k),'entries':entries.get(k)})\n   run['trace']['large_entries'].append({'result':row,'recipe_history':history})\n print('FISH PATH SAMPLE',paths[:3])\nPath('/private/tmp/item-amount-retrace-2-evidence/analyzed.json').write_text(json.dumps(report,indent=2)+'\\n')\n"
+  }
+}
