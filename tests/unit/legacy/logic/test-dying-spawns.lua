@@ -100,11 +100,23 @@ test("direct chunks do not require a kill", function()
 end)
 
 test("nested death actions and effect arrays are followed", function()
-    local parents = {{name = "large", dying_trigger_effect = {
-        type = "nested-result", action = {{type = "direct", action_delivery = {
-            type = "instant", target_effects = {effect("create-asteroid-chunk", "fragment")},
-        },},},
-    },},}
+    local parents = {
+        {
+            name = "large",
+            dying_trigger_effect = {
+                type = "nested-result",
+                action = {
+                    {
+                        type = "direct",
+                        action_delivery = {
+                            type = "instant",
+                            target_effects = {effect("create-asteroid-chunk", "fragment")},
+                        },
+                    },
+                },
+            },
+        },
+    }
     assert(fixture(parents, orbit, {}, true, true)["spawn-asteroid-chunk:fragment"])
 end)
 

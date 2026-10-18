@@ -503,7 +503,7 @@ end
 
 if config.graph.technology then
     -- We currently do tech randomization many times since one time isn't enough to get it that random
-    -- Nifyr's new algorithm (see randomizations/graph/core.lua) works a lot better though, so we'll probably end up using that instead
+    -- Nifyr's new algorithm (see archive/unused/core/core.lua) works a lot better though, so we'll probably end up using that instead
     log("Applying technology tree randomization")
 
     randomizations.technology_tree_insnipping("technology_tree_insnipping")
@@ -808,7 +808,7 @@ log("Done logging what the randomization did")
 -- Add warnings for control stage
 smuggle_info()
 
--- The finished data.raw in the log between markers (setting propertyrandomizer-dump-data-raw), for extracting into a mod that loads this game without randomizing it again; the format the py version wrote, which lib/cost/lower-bounder's scripts read too
+-- The finished data.raw in the log between markers (setting propertyrandomizer-dump-data-raw), for extracting into a mod that loads this game without randomizing it again; the format the py version wrote, which research/cost/lower-bounder's scripts read too
 if config.dump_data_raw == true then
     log("Writing data.raw to the log")
     log("__DATA_RAW_BEGIN__\n" .. serpent.dump(data.raw) .. "\n__DATA_RAW_END__")

@@ -20,6 +20,25 @@ class LocalisationGuardTests(unittest.TestCase):
     def findings(self, source, path="scripts/fixture.lua"):
         return check.check_source(source, path, self.keys)
 
+    def test_relocated_research_and_archive_are_not_active_code(self):
+        for path in ("research/wip/example.lua", "archive/unused/example.lua"):
+            with self.subTest(path=path):
+                self.assertFalse(check.active_lua(path))
+        self.assertTrue(check.active_lua("src/cost/graph-cost.lua"))
+        self.assertFalse(check.active_lua("src/cost/material-costs/sa.lua"))
+        self.assertFalse(check.active_lua("src/legacy/logic/build-graph.lua"))
+        self.assertTrue(check.active_lua("src/randomizations/experimental/numerical/entity.lua"))
+
+    def test_source_tree_is_included_in_working_copy_audits(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            source = root / "src/prototypes/fixture.lua"
+            source.parent.mkdir(parents=True)
+            source.write_text('root.add({type="label", caption="Untranslated fixture"})')
+            files = check.read_files(root)
+            self.assertIn("src/prototypes/fixture.lua", files)
+            self.assertTrue(any("unlocalized player-facing literal" in error for error in check.audit(files)))
+
     def test_rejects_player_facing_literals(self):
         for source in (
             'root.add({type="label", caption="New English caption"})',

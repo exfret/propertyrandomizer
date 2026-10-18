@@ -98,11 +98,23 @@ class RequirePlacementTests(unittest.TestCase):
         self.assertEqual(1, len(findings))
 
     def test_old_logic_is_checked_without_unrelated_style_rules(self):
-        path = "lib/old-logic/example.lua"
-        self.assertTrue(style.is_checked(path))
-        with patch.object(style, "read_source", return_value=b"local function f() require('x') end"):
-            findings = style.check_file(path, all_rows=True)
-        self.assertEqual(["require-context"], [f.rule for f in findings])
+        for path in ("lib/old-logic/example.lua", "src/legacy/logic/example.lua"):
+            with self.subTest(path=path):
+                self.assertTrue(style.is_checked(path))
+                with patch.object(style, "read_source", return_value=b"local function f() require('x') end"):
+                    findings = style.check_file(path, all_rows=True)
+                self.assertEqual(["require-context"], [f.rule for f in findings])
+
+    def test_research_and_archive_are_excluded_from_ordinary_checks(self):
+        source = b"local function f() require('x') end"
+        for path in ("research/cost/example.lua", "archive/unused/example.lua"):
+            with self.subTest(path=path):
+                self.assertFalse(style.is_checked(path))
+                with patch.object(style, "git", return_value=path + "\n"):
+                    self.assertEqual([], style.changed_files(staged=False))
+                with patch.object(style, "read_source", return_value=source):
+                    findings = style.check_file(path, all_rows=True, requires_only=True)
+                self.assertEqual(["require-context"], [f.rule for f in findings])
 
     def test_syntax_errors_cannot_pass_audit(self):
         self.assertIn("syntax", [f.rule for f in self.findings('if flag then require("x")')])
