@@ -53,9 +53,9 @@ randomizations.tile_walking_speed_modifier = function(id)
                 prototype = tile,
                 property = "walking_speed_modifier",
                 rounding = "discrete_float",
-                variance = "big",
+                variance = "small",
             })
-            locale_utils.create_localised_description(tile, tile.walking_speed_modifier / old_value, id, { variance = "big" })
+            locale_utils.create_localised_description(tile, tile.walking_speed_modifier / old_value, id, { variance = "small" })
         end
     end
 end
