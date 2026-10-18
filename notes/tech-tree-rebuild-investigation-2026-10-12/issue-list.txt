@@ -1,0 +1,74 @@
+USER'S ISSUE LIST — TECH TREE REBUILD
+Recorded 2026-10-12. This records the user's reports and clarified requirements;
+it does not claim that the archived changes solved them.
+
+1. Planet-specific science research placed before its own discovery.
+   Metallurgic science pack (Fulcanus) has a crafting surface condition but
+   depends on the preceding planet's science instead of Fulcanus discovery.
+   Put its unlock after its own discovery. If the selected research trigger
+   prevents that placement, select an appropriate trigger.
+
+2. Redundant unlock technologies.
+   Original screenshots 2 and 3 show the same recipe unlocked by two technologies
+   with the same prerequisites and research trigger. Remove superfluous unlocks
+   throughout the rebuilt tree, with checks of the final emitted technologies.
+
+3. Merged recipes need appropriate unlocks for every accepted planet.
+   Heavy oil cracking to light oil accepts Aquilra, Vullus and Aquicana but was
+   placed after only one discovery. The user's rules are:
+   - Without a unit/science cost: separate unlock branches after each discovery.
+   - With a unit cost, when required for that planet's rocket/spaceship route:
+     put the recipe unlock effect on that planet's discovery technology.
+   - With a unit cost, when not required for that route: independent recipe
+     technologies after the relevant discoveries, potentially one per planet.
+   Noncritical research may also require other legitimately needed unlocks or
+   science. The user did not require independence from all sibling planets.
+
+4. Regression coverage must catch these failures.
+   Check surface/discovery placement, merged planet branches, critical discovery
+   grants, redundant final unlocks, inappropriate initial enablement, unnecessary
+   dependencies and the science tiers actually consumed by copied-item research.
+   A reachability verdict alone is insufficient evidence of a correct tree.
+
+5. Planet-specific stone-brick recipes enabled at the start.
+   The later screenshot shows Breed Stone brick (Naugoo), with a planet-specific
+   surface condition, already craftable in the initial crafting list. These
+   recipes should become enabled through the relevant discovery unlock.
+
+6. Incorrect prerequisite for Electric mining drill (Dupe 3).
+   Its recipe uses the original transport belt, pipe and pipe-to-ground items,
+   but its technology requires pipe-to-ground Dupe 3. Trace the actual dependency
+   instead of substituting an unrelated item copy's recipe or technology.
+
+7. Excessive fan-out from an apparently noncritical technology.
+   The later screenshot shows a green pipe-to-ground icon feeding many unrelated
+   technologies. Investigate the reasons for those edges. The screenshot alone
+   does not establish that every outgoing dependency is unnecessary.
+
+8. Too much research remains at red/green science tiers.
+   The user observed nearly half the technologies requiring at most green science.
+   Clarification: items are duplicated, not recipes. The copied items belong to
+   copied planets, not original Nauvis. Paid research for those items must also
+   consume the later science tier associated with their discovery; a discovery
+   prerequisite with the original red/green unit cost does not satisfy the request.
+   The user's comparison with vanilla proportions was an observation to investigate,
+   not a numerical target established by this investigation.
+
+9. Keep the first rebuild removed.
+   The removed rebuild was the one whose failures could trigger unified retries.
+   Keep only the final rebuild after numerical randomization and fixes. Do not
+   restore the first rebuild to mask failures or make final tree errors retry.
+   The rebuild should produce a correct tree rather than rely on retries.
+
+10. Investigate the failure Claude reported after that removal.
+    The user pointed to notes/wip.txt and the associated Claude session notes.
+    Distinguish an actual tree failure from a runner requiring instrumentation
+    that is absent from the source snapshot it is testing.
+
+Reproduction context: the user specified the current log/run. Later native tests
+replayed the saved mod-settings.dat (saved-settings@0), rather than assuming the
+small preview configurations represented that run.
+
+Archive status: implementation and test changes from this investigation are in
+investigation.patch and removed from the live tree. Concurrent changes, including
+the single-final-rebuild pipeline, remain. The root-cause report is in root-causes.txt.

@@ -1,0 +1,93 @@
+Module effects randomization restart — 2026-10-12
+Issue: https://github.com/exfret/propertyrandomizer/issues/8
+
+Status
+The user requested that this attempt's code be removed before starting a new
+thread. Its implementation, registration, locale additions, pipeline changes,
+and tests (including the graph-boundary regression) have been removed. The
+previous module_effects function in src/randomizations/numerical/item.lua and
+its disabled spec entry were restored. Other concurrent work was preserved.
+This note is the intended handoff; do not restore the discarded design by default.
+
+User preferences and requirements
+- They want a new approach to module effects, implemented in one pass so they
+  can test it. Do not stop after a plan or require repeated design approvals.
+- They rejected focusing on how tiers get better: "No I just want a new way."
+  Do not infer a requirement for monotonic tiers or progression ordering.
+- Protect each effect "at some point", especially productivity. This does not
+  need to be progression-aimed. Do not turn it into an early-game guarantee,
+  same-context guarantee, or preservation of a whole original effect profile.
+- Avoid dependency-graph work in ordinary randomizations. In particular, do
+  not add a graph build/sort to the module pass just to choose or validate swaps.
+- Add a regression against dependency-graph access from randomizations outside
+  graph/unified/planetary. Note existing offenders rather than changing them in
+  this task. The test from this attempt was removed along with the code; this
+  remains a requirement for the next implementation.
+- Put the module implementation under src/randomizations/misc/, but retain
+  category = "numerical" in the spec, enabled by the normal Production level
+  (propertyrandomizer-production, val = "default"). Folder and registry
+  category intentionally differ. Keep that convention for now.
+- A broad reclassification of non-numerical passes may be worthwhile later;
+  it is NOT part of this task. Do not extend the configuration/customizer to
+  support a new misc registry category just for modules.
+- Explain how restrictions are respected and how productivity in problematic
+  combinations is handled. The user called this worth thinking about, but not
+  a huge issue: do not inflate it into an economic-balance proof or large model.
+
+Pitfalls from this attempt
+- I initially introduced a full logic.build() and context sort into the module
+  randomizer. That was unnecessary coupling and explicitly unwanted.
+- Early whole-profile anchors and acquisition-rank donor filters made the
+  solution more complex and constrained than the user wanted. Do not re-add
+  these under another name, including by consuming cached progression ranks.
+- Module-specific logic nodes and promise remapping added more coupling and
+  stale-donor problems after swaps. They were removed before the final reset.
+- I misread "misc" as the spec category and expanded config/customizer support.
+  The user clarified the existing folder/category convention; that expansion
+  was reverted. No migration is needed for this feature.
+- Conservative effect-entry swaps plus separate magnitude rolls were an
+  implementation choice, not a mandated algorithm. Likewise, exact swap
+  probability, number of fields, and bounds from this attempt are not user
+  requirements. Revisit them rather than treating them as settled preferences.
+- A positive effect value alone is not a sufficient compatibility check. Think
+  about a compatible consumer and operation, exclusion filters, and whether
+  the proposed benefit can actually apply. Verify engine details in the docs.
+- Preserve the last useful source of a benefit even if its donor still has
+  another useful effect. Test this explicitly for productivity.
+- Avoid assuming one module per category/tier, active quality support, or
+  independent effect tables. Excluded prototypes must remain unchanged, and
+  rejected swaps must restore absent fields and explicit quality scaling too.
+
+Graph-boundary regression leads
+- src/randomizations/misc/capsule-actions.lua currently imports the legacy
+  build-graph and top-sort modules and sorts the dependency graph for its
+  reachable-item filter. Record it as existing debt; do not fix it here.
+- Shared lookup dependencies also reach logic/state through logic-utils,
+  analysis/reductions through lookup/3-compound, and builders/acquisition
+  through lookup/2-simple/entity-create. Distinguish shared metadata imports
+  from actual graph execution when describing findings.
+- A useful static guard follows helper imports, ignores comments/string
+  examples, and uses narrowly documented baseline exceptions. Blanket folder
+  bans create false positives: generic graph-key utilities, prototype amount
+  utilities, and customization's state.graph are not dependency-graph sorts.
+- Include guard self-tests for aliased imports, helper indirection, direct
+  graph-state access, and exempt graph/unified/planetary infrastructure.
+
+Verification and workflow
+- Read CLAUDE.md and follow the repository's checks. Verify game facts against
+  /Applications/factorio.app/Contents/doc-html/prototype-api.json and installed
+  game data; useful entries include ModulePrototype, RecipePrototype,
+  CraftingMachinePrototype, EffectValue, EffectReceiver, and product prototypes.
+- Run targeted unit tests and the required style/hardcoded-name audits. Do not
+  approve new hardcoded tables without the user's explicit approval.
+- Use only the dev scripts to launch Factorio. Leave playtesting to the user
+  after implementation; startup checks are not a substitute for balance tests.
+- The discarded implementation passed base/defaults and sa/defaults startup
+  checks and its targeted tests. That does not validate a new implementation.
+- An earlier Space Age unified seed 1 diagnostic failed a research-tree rebuild
+  check for pentapod-egg on fulgora, both with changed and unchanged module
+  effects. That control still included the then-added module graph model, so
+  it did NOT establish that the model was uninvolved. Those graph hooks were
+  later removed. Treat this as historical context, not a current diagnosis.
+- The checkout contains substantial concurrent work. Restore only owned hunks;
+  never reset shared files wholesale or treat every dirty file as this task's.

@@ -1,0 +1,3072 @@
+diff --git a/dev/run-tests.py b/dev/run-tests.py
+--- a/dev/run-tests.py
++++ b/dev/run-tests.py
+@@ -108,6 +108,7 @@
+ 
+ # The end-of-load check's verdict, which leaves out losses that only affect isolatability (those are acceptable)
+ VERDICT = re.compile(r"MECHCHECK verdict: (ok|FAILED) (\(.*\))")
++REBUILD_VERDICT = re.compile(r"REBUILDCHECK verdict: (ok|FAILED) (\(.*\))")
+ # With the hidden test-reductions setting, every logic build is made twice, full and reduced, and compared (src/logic/analysis/reduction-check.lua)
+ REDUCTIONCHECK = re.compile(r"REDUCTIONCHECK build \d+ \(([^)]*)\): (ok|FAILED)(.*)$", re.MULTILINE)
+ # Conversion recipes the ocean scaffolds left in the game, logged at the end of planetary randomization with the limit the mod holds them to (scaffolds.MAX_CONVERSIONS in src/randomizations/planetary/scaffolds.lua)
+@@ -776,7 +777,19 @@
+ 
+ 
+ def check_hard_limits(text):
+-    return check_extra_patches(text)
++    return check_extra_patches(text) + check_rebuild(text)
++
++
++def check_rebuild(text):
++    verdicts = REBUILD_VERDICT.findall(text)
++    if verdicts:
++        if verdicts[-1][0] != "ok":
++            return ["REBUILDCHECK verdict FAILED " + verdicts[-1][1]]
++        return []
++    settings = dict(SETTING_LINE.findall(text))
++    if settings.get(PREFIX + "tech-tree-rebuild") == "true" and settings.get(PREFIX + "test-unit") != "true":
++        return ["the REBUILDCHECK verdict is missing from the log"]
++    return []
+ 
+ 
+ def counted_failure(result, test_file):
+diff --git a/src/legacy/randomizations/technology.lua b/src/legacy/randomizations/technology.lua
+--- a/src/legacy/randomizations/technology.lua
++++ b/src/legacy/randomizations/technology.lua
+@@ -4,9 +4,11 @@
+ local top_sort = require("src/legacy/logic/top-sort")
+ local rng = require("src/lib/random/rng")
+ local prototype_exclusions = require("src/config/graph-customization")
++local research_branches = require("src/prototypes/technology/research-branches")
+ 
+ randomizations.technology_tree_insnipping = function(id, dont_apply)
+     log("Starting technology randomization")
++    local copied_branches = research_branches.of(data.raw.technology, unified_starting_data_raw and unified_starting_data_raw.technology)
+ 
+     local function hash_tech(tech)
+         if tech.unit == nil then
+@@ -160,6 +162,16 @@
+         -- Fix data.raw
+         for _, node in pairs(tech_sort) do
+             data.raw.technology[node.name].prerequisites = tech_to_new_prereqs[node.name]
++            local prerequisites = data.raw.technology[node.name].prerequisites
++            local listed = {}
++            for _, pre in pairs(prerequisites) do
++                listed[pre] = true
++            end
++            for _, discovery in pairs(research_branches.names(copied_branches[node.name])) do
++                if listed[discovery] == nil then
++                    table.insert(prerequisites, discovery)
++                end
++            end
+             data.raw.technology[node.name].upgrade = false
+         end
+     else
+diff --git a/src/lib/sort/context-sort.lua b/src/lib/sort/context-sort.lua
+--- a/src/lib/sort/context-sort.lua
++++ b/src/lib/sort/context-sort.lua
+@@ -2653,6 +2653,7 @@
+ -- What a pebble takes doesn't depend on where the path started, except through tie_rank and prefer, so the table is only for paths that rank ties the same way, and extra_params.cacheable(curr_ind) says which pebbles prefer can't change (nil for all)
+ -- The lists in the result's chosen can then be shared with expansions, so they're only read
+ -- extra_params.options (a table, empty at first) keeps the inds of each OR pebble's options, for later paths of the same sort
++-- extra_params.goal_preinds optionally replaces a goal's incoming derivation with specified pebble indices, without changing the graph or its cached expansions.
+ top.path = function(graph, goal_inds, sort_info, extra_params)
+     local pebble_keys = sort_info.pebble_keys
+     local pebble_contexts = sort_info.pebble_contexts
+@@ -2666,6 +2667,7 @@
+     local cacheable = extra_params.cacheable
+     -- With options (a table, empty at first, for paths of this sort): OR pebble of a node that keeps its context --> its options' inds in order, which the pebble finds once
+     local options = extra_params.options
++    local goal_preinds = extra_params.goal_preinds
+     local num_tie_moves = 0
+     local chosen
+     local preferred
+@@ -2805,7 +2807,10 @@
+         if can_cache then
+             expansion = expansions[curr_ind]
+         end
+-        if expansion ~= nil then
++        local goal_inputs = goal_preinds ~= nil and goal_preinds[curr_ind] or nil
++        if goal_inputs ~= nil then
++            preinds = goal_inputs
++        elseif expansion ~= nil then
+             preinds = expansion.preinds
+             curr_context = expansion.context
+             if expansion.tie_moved then
+diff --git a/src/logic/builders/witness-recipes.lua b/src/logic/builders/witness-recipes.lua
+--- a/src/logic/builders/witness-recipes.lua
++++ b/src/logic/builders/witness-recipes.lua
+@@ -7,11 +7,37 @@
+ local gutils = require("src/lib/graph/graph-utils")
+ local ctx = require("src/logic/contexts/contexts")
+ local logic = require("src/logic/state")
++local unlock_contraction = require("src/logic/analysis/unlock-contraction")
+ 
+ local witness_recipes = {}
+ 
+ -- How many times to drop preferred choices that didn't work out before giving up on preferring (see witness_recipes.of)
+ local MAX_ROUNDS = 10
++
++-- A rebuilt recipe technology replaces its old unlock path. Crafting witnesses must not copy that old path's research into the new technology.
++local function crafting_backing(graph, sort_info, ind, gets_tech)
++    local root = graph.nodes[sort_info.pebble_keys[ind]]
++    if root.type ~= "recipe" or not gets_tech(root.name) then
++        return nil
++    end
++    local preinds = {}
++    local context = sort_info.pebble_contexts[ind]
++    for edge_key, _ in pairs(root.pre) do
++        local edge = graph.edges[edge_key]
++        local input = graph.nodes[edge.start]
++        local own_unlock = unlock_contraction.is_unlock_edge(graph, edge)
++            or ((input.type == "recipe-unlock" or input.type == "recipe-tech-unlock") and input.name == root.name)
++        if own_unlock == false then
++            for _, source_context in pairs(top.edge_source_contexts(sort_info, edge, context)) do
++                local rank = (sort_info.node_to_context_inds[edge.start] or {})[source_context]
++                if rank ~= nil then
++                    table.insert(preinds, math.ceil(rank))
++                end
++            end
++        end
++    end
++    return { [ind] = preinds }
++end
+ 
+ -- Ability masks with isolatability, for looking up a node's isolatable contexts in a room directly
+ local isolatable_masks = {}
+@@ -238,6 +264,7 @@
+     local rank, rank_key = tie_rank(graph, sort_info, ind, home_sets)
+     local expansions, sort_cache = expansions_for(graph, sort_info, rank_key)
+     local params = {
++        goal_preinds = crafting_backing(graph, sort_info, ind, gets_tech),
+         stop_if = function(node_key)
+             return has_tech(node_key)
+         end,
+@@ -342,6 +369,7 @@
+         return node.type == "recipe" and gets_tech(node.name)
+     end
+     local path_info = top.path(graph, {ind}, sort_info, {
++        goal_preinds = crafting_backing(graph, sort_info, ind, gets_tech),
+         stop_if = function(node_key)
+             return has_tech(node_key) or type(logic.type_info[graph.nodes[node_key].type].context) == "string"
+         end,
+diff --git a/src/pipeline/data-final-fixes.lua b/src/pipeline/data-final-fixes.lua
+--- a/src/pipeline/data-final-fixes.lua
++++ b/src/pipeline/data-final-fixes.lua
+@@ -11,6 +11,7 @@
+ local natural_lightning = require("src/prototypes/entities/natural-lightning-attractors")
+ local claim_tool = require("src/prototypes/entities/claim-tool")
+ local ctx = require("src/logic/contexts/contexts")
++local research_branches = require("src/prototypes/technology/research-branches")
+ 
+ -- Global information for control stage and other uses for communicating between processes
+ -- TODO: Reorganize globals?
+@@ -80,6 +81,11 @@
+     dupe.execute()
+     dupe_intermediates.execute()
+     dupe_planet_locks.execute()
++end
++
++-- Planetary preservation starts from the same later costs as unified planning. Capturing its goals first would promise isolation that the requested pricing already rules out.
++if config.tech_tree_rebuild == true then
++    research_branches.price(data.raw.technology)
+ end
+ 
+ -- Natural ruins belong to the environment, including when enemies share their planet.
+@@ -284,6 +290,13 @@
+ local init_complex_sort_info
+ -- Sorts the world the rest of randomization starts from (the game after planetary changes, which is data.raw now) and derives what depends on it
+ local function prepare_world()
++    if config.tech_tree_rebuild == true then
++        -- Unified releases its temporary snapshot before the final rebuild; retain the same planned costs in the lasting provenance snapshot.
++        local num_priced = research_branches.prepare(data.raw.technology, old_data_raw.technology)
++        if num_priced > 0 then
++            log("Copied research: " .. num_priced .. " technologies use their discovery branch's later science inputs")
++        end
++    end
+     new_logic.build()
+     -- Home sets come from the game before randomization and stay fixed, so every later sort with home contexts (the discovery rule in promotion, first pass and the checks) uses these
+     -- With planetary changes in the game, they're the ones planetary's goals were made with
+diff --git a/src/prototypes/technology/research-branches.lua b/src/prototypes/technology/research-branches.lua
+new file mode 100644
+--- /dev/null
++++ b/src/prototypes/technology/research-branches.lua
+@@ -0,0 +1,135 @@
++-- Copied research keeps its declared discovery branch when prerequisite randomization removes ordinary technology edges.
++local research_branches = {}
++
++research_branches.of = function(technologies, original)
++    original = original or technologies
++    local closures = {}
++    local function needed(name)
++        if closures[name] == nil then
++            local found = {}
++            closures[name] = found
++            for _, pre in pairs((original[name] or {}).prerequisites or {}) do
++                found[pre] = true
++                for ancestor, _ in pairs(needed(pre)) do
++                    found[ancestor] = true
++                end
++            end
++        end
++        return closures[name]
++    end
++    local discoveries = {}
++    for name, technology in pairs(original) do
++        for _, effect in pairs(technology.effects or {}) do
++            if effect.type == "unlock-space-location" then
++                discoveries[name] = true
++            end
++        end
++    end
++    local branches = {}
++    for name, technology in pairs(technologies) do
++        local source = technology.rebuild_source or name
++        local prototype = original[source]
++        if prototype ~= nil and prototype.dupe_number ~= nil then
++            local gates = {}
++            for pre, _ in pairs(needed(source)) do
++                if discoveries[pre] ~= nil then
++                    gates[pre] = true
++                end
++            end
++            -- Earlier discoveries are already implied by the latest one on a branch.
++            local latest = {}
++            for gate, _ in pairs(gates) do
++                local earlier = false
++                for other, _ in pairs(gates) do
++                    earlier = earlier or (other ~= gate and needed(other)[gate] ~= nil)
++                end
++                if earlier == false then
++                    latest[gate] = true
++                end
++            end
++            if next(latest) ~= nil then
++                branches[name] = latest
++            end
++        end
++    end
++    return branches
++end
++
++research_branches.names = function(gates)
++    local names = {}
++    for name, _ in pairs(gates or {}) do
++        table.insert(names, name)
++    end
++    table.sort(names)
++    return names
++end
++
++-- Price copied research before the initial game is sorted, so planning and preservation checks see the actual later science inputs.
++research_branches.price = function(technologies)
++    local branches = research_branches.of(technologies)
++    local changed = 0
++    for _, name in pairs(research_branches.names(branches)) do
++        local technology = technologies[name]
++        local discovery = false
++        for _, effect in pairs(technology.effects or {}) do
++            discovery = discovery or effect.type == "unlock-space-location"
++        end
++        if technology.hidden ~= true and technology.unit ~= nil and discovery == false then
++            local ingredients = {}
++            for _, ingredient in pairs(technology.unit.ingredients) do
++                ingredients[ingredient[1]] = true
++            end
++            local added = false
++            for _, gate in pairs(research_branches.names(branches[name])) do
++                for _, ingredient in pairs((technologies[gate].unit or {}).ingredients or {}) do
++                    if ingredients[ingredient[1]] == nil then
++                        table.insert(technology.unit.ingredients, {
++                            ingredient[1],
++                            ingredient[2],
++                        })
++                        ingredients[ingredient[1]] = true
++                        added = true
++                    end
++                end
++            end
++            if added then
++                changed = changed + 1
++            end
++        end
++    end
++    return changed
++end
++
++research_branches.prepare = function(technologies, baseline)
++    local changed = research_branches.price(technologies)
++    -- A retry restores baseline instead of rerunning world preparation.
++    research_branches.price(baseline)
++    return changed
++end
++
++-- Rebuilt provenance must retain the inputs priced before planning, even when prerequisite repair changes the visible tree.
++research_branches.missing_science = function(technologies, original)
++    local failures = {}
++    for _, name in pairs(research_branches.names(research_branches.of(technologies, original))) do
++        local technology = technologies[name]
++        local discovery = false
++        for _, effect in pairs(technology.effects or {}) do
++            discovery = discovery or effect.type == "unlock-space-location"
++        end
++        if technology.hidden ~= true and technology.unit ~= nil and discovery == false then
++            local ingredients = {}
++            for _, ingredient in pairs(technology.unit.ingredients) do
++                ingredients[ingredient[1]] = true
++            end
++            local source = original[technology.rebuild_source or name]
++            for _, ingredient in pairs((source.unit or {}).ingredients or {}) do
++                if ingredients[ingredient[1]] == nil then
++                    table.insert(failures, name .. ": copied research lost planned science input " .. ingredient[1])
++                end
++            end
++        end
++    end
++    return failures
++end
++
++return research_branches
+diff --git a/src/prototypes/technology/technology-trigger-promises.lua b/src/prototypes/technology/technology-trigger-promises.lua
+--- a/src/prototypes/technology/technology-trigger-promises.lua
++++ b/src/prototypes/technology/technology-trigger-promises.lua
+@@ -2,7 +2,7 @@
+ -- Rebuilding the tree copies research methods to per-recipe technologies and hides emptied originals.
+ local trigger_promises = {}
+ 
+-trigger_promises.rebuild = function(technologies, copied_from)
++trigger_promises.rebuild = function(technologies, copied_from, replacements)
+     if UNIFIED_TRIGGER_TAKERS == nil then
+         return
+     end
+@@ -14,9 +14,18 @@
+         end
+     end
+     local updated = {}
++    local function carrier(name)
++        local seen = {}
++        while (replacements or {})[name] ~= nil and seen[name] == nil do
++            seen[name] = true
++            name = replacements[name]
++        end
++        return name
++    end
+     for source, takers in pairs(UNIFIED_TRIGGER_TAKERS) do
+         updated[source] = {}
+         for _, taker in pairs(takers) do
++            taker = carrier(taker)
+             local technology = technologies[taker]
+             -- Only deliberate hiding retires a promise; an unexpectedly missing technology still fails the check.
+             if technology == nil or technology.hidden ~= true then
+@@ -26,7 +35,7 @@
+     end
+     for name, copied_source in pairs(copied_from) do
+         for source, _ in pairs(sources_of[copied_source] or {}) do
+-            updated[source][name] = true
++            updated[source][carrier(name)] = true
+         end
+     end
+     for source, takers in pairs(updated) do
+diff --git a/src/randomizations/rebuild/init.lua b/src/randomizations/rebuild/init.lua
+--- a/src/randomizations/rebuild/init.lua
++++ b/src/randomizations/rebuild/init.lua
+@@ -23,8 +23,11 @@
+ local unlock_contraction = require("src/logic/analysis/unlock-contraction")
+ -- What each planet needs to get going from its own resources, which its discovery brings
+ local starting_recipes = require("src/randomizations/rebuild/starting-recipes")
++local placement = require("src/randomizations/rebuild/placement")
++local research_branches = require("src/prototypes/technology/research-branches")
+ 
+ randomizations.rebuild_tech_tree = function()
++    REBUILD_CHECK_FAILURES = {}
+     -- Special py fixes
+     if mods["pyalternativeenergy"] then
+         -- Force icons of recipes to be their sole result
+@@ -89,11 +92,30 @@
+     -- Py's sorts have no room/ability contexts (see context_sort_info below), so py isn't checked
+     local before_sort_info
+     if not mods["pyalternativeenergy"] then
+-        before_sort_info = top.sort(graph, nil, nil, {
+-            complex_contexts = true,
+-            home_contexts = true,
+-        })
+-    end
++        before_sort_info = config.tech_tree_rebuild == true and REBUILD_CONTEXT_BASELINE or nil
++        if before_sort_info == nil then
++            before_sort_info = top.sort(graph, nil, nil, {
++                complex_contexts = true,
++                home_contexts = true,
++            })
++            if config.tech_tree_rebuild == true then
++                REBUILD_CONTEXT_BASELINE = before_sort_info
++            end
++        end
++    end
++
++    if config.tech_tree_rebuild == true and before_sort_info ~= nil and before_sort_info.rebuild_requirements == nil then
++        before_sort_info.rebuild_requirements = rebuild_check.requirements(graph, before_sort_info)
++    end
++    local context_requirements = before_sort_info and before_sort_info.rebuild_requirements
++
++    local original_technologies = (unified_starting_data_raw or old_data_raw or {}).technology or data.raw.technology
++    local copied_branches = research_branches.of(data.raw.technology, original_technologies)
++    local room_discoverers_before = rebuild_check.discoverers(graph)
++    local copied_rooms = placement.rooms_for_branches(copied_branches, room_discoverers_before)
++    local inherited_rooms = placement.rooms_for_branches(research_branches.of(data.raw.recipe, original_technologies), room_discoverers_before)
++    local free_rooms = placement.free_rooms(data.raw.technology, data.raw.recipe, surface_sets.accepted, room_discoverers_before, inherited_rooms)
++    local discovery_grants = placement.discovery_grants(data.raw.technology)
+ 
+     -- Initial top sort for determining science packs for recipes
+     -- Also determines recipes for science packs (i.e.- what recipe techs will be marked essential)
+@@ -259,6 +281,22 @@
+         return room.name
+     end
+     local num_research_from_own_planet = 0
++    local research_before = {}
++    for _, tech_name in pairs(tech_names) do
++        local tech = data.raw.technology[tech_name]
++        local count = 0
++        for _, effect in pairs(tech.effects or {}) do
++            if effect.type == "unlock-recipe" then
++                count = count + 1
++            end
++        end
++        research_before[tech_name] = {
++            origin = tech.rebuild_source or tech_name,
++            unit = table.deepcopy(tech.unit),
++            research_trigger = table.deepcopy(tech.research_trigger),
++            count = count,
++        }
++    end
+     local unlocked_names = {}
+     for recipe_name, _ in pairs(unlockers) do
+         table.insert(unlocked_names, recipe_name)
+@@ -318,7 +356,7 @@
+             local pres_to_remove = {}
+             for pre, _ in pairs(node.pre) do
+                 local prenode = graph.nodes[graph.edges[pre].start]
+-                if prenode.type == "technology" then
++                if prenode.type == "technology" and (copied_branches[node.name] or {})[prenode.name] == nil then
+                     pres_to_remove[pre] = true
+                 end
+             end
+@@ -471,6 +509,17 @@
+     -- Keep research paths supplying recipe contexts the primary source cannot supply.
+     -- Their technologies keep their research methods and receive the same context guards below.
+     local retained_unlocks = rebuild_unlocks.retained(data.raw.technology, recipe_to_source_tech, context_sort_info, graph)
++    -- Free discovery unlocks have no separate research path to retain or split into paid recipe technologies.
++    for tech_name, recipes in pairs(retained_unlocks) do
++        for recipe_name, _ in pairs(recipes) do
++            if free_rooms[recipe_name] ~= nil or (discovery_grants[tech_name] or {})[recipe_name] ~= nil then
++                recipes[recipe_name] = nil
++            end
++        end
++        if next(recipes) == nil then
++            retained_unlocks[tech_name] = nil
++        end
++    end
+     -- How many recipes each tech unlocks before the rebuild, which divides the research of the kept paths' own techs (rebuild_unlocks.split below) as for the rebuilt techs
+     local recipe_unlocks_before = {}
+     for tech_name, tech in pairs(data.raw.technology) do
+@@ -494,14 +543,79 @@
+ 
+     -- Whether a recipe gets a rebuilt tech below: it's locked, and a tech unlocking it has a unit or trigger to copy
+     local function gets_tech(recipe_name)
+-        return data.raw.recipe[recipe_name].enabled == false and (recipe_to_unit[recipe_name] ~= nil or recipe_to_research_trigger[recipe_name] ~= nil)
++        return free_rooms[recipe_name] == nil and data.raw.recipe[recipe_name].enabled == false and (recipe_to_unit[recipe_name] ~= nil or recipe_to_research_trigger[recipe_name] ~= nil)
++    end
++
++    -- Surface acceptance, rather than a single earliest witness, defines all discovery branches.
++    -- Recipes also accepted in undiscovered rooms retain their global path; they aren't restricted to discovered planets.
++    local placement_rooms = {}
++    local escape_recipes = {}
++    if context_sort_info ~= nil then
++        local room_discoverers = rebuild_check.discoverers(graph)
++        for recipe_name, recipe in pairs(data.raw.recipe) do
++            if gets_tech(recipe_name) and next(recipe.surface_conditions or {}) ~= nil then
++                local rooms = {}
++                local all_discovered = true
++                for room, _ in pairs(surface_sets.accepted(recipe)) do
++                    if room_discoverers[room] == nil then
++                        all_discovered = false
++                    else
++                        rooms[room] = room_discoverers[room]
++                    end
++                end
++                if all_discovered and next(rooms) ~= nil then
++                    placement_rooms[recipe_name] = rooms
++                end
++            elseif gets_tech(recipe_name) then
++                local source = recipe_to_source_tech[recipe_name]
++                local rooms = inherited_rooms[recipe_name] or copied_rooms[source]
++                if rooms ~= nil then
++                    placement_rooms[recipe_name] = rooms
++                    recipe.rebuild_source = recipe.rebuild_source or research_before[source].origin
++                end
++            end
++        end
++        local escape_targets = {}
++        for node_key, node in pairs(graph.nodes) do
++            if node.rocket_goal ~= nil then
++                table.insert(escape_targets, node_key)
++            end
++        end
++        table.sort(escape_targets)
++        local escape_graph = starting_recipes.physical_graph(graph)
++        local escape_sort = top.sort(escape_graph, nil, nil, {
++            complex_contexts = true,
++            -- Research is already known in this physical-only classification; home research backings aren't needed.
++            home_contexts = false,
++        })
++        for room, _ in pairs(room_discoverers) do
++            local found = {}
++            local goals = starting_recipes.goals(escape_graph, escape_sort, room, escape_targets)
++            while #goals > 0 do
++                local route = starting_recipes.route(escape_graph, escape_sort, room, goals, gets_tech)
++                goals = {}
++                for recipe_name, _ in pairs(route) do
++                    if found[recipe_name] == nil then
++                        found[recipe_name] = true
++                        if recipe_to_research_trigger[recipe_name] ~= nil then
++                            local trigger = starting_recipes.goal(escape_sort, starting_recipes.trigger_key(recipe_to_source_tech[recipe_name]), room)
++                            if trigger ~= nil then
++                                table.insert(goals, trigger)
++                            end
++                        end
++                    end
++                end
++            end
++            escape_recipes[room] = found
++        end
+     end
+ 
+     -- Whether the logic needs a tech for something other than its recipe unlocks and as a prerequisite (like a planet's discovery)
+-    local function needed_for_more(tech_node)
++    local function needed_for_more(tech_node, dependency_graph)
++        dependency_graph = dependency_graph or graph
+         for dep, _ in pairs(tech_node.dep) do
+-            local edge = graph.edges[dep]
+-            if graph.nodes[edge.stop].type ~= "technology" and not unlock_contraction.is_unlock_edge(graph, edge) then
++            local edge = dependency_graph.edges[dep]
++            if dependency_graph.nodes[edge.stop].type ~= "technology" and not unlock_contraction.is_unlock_edge(dependency_graph, edge) then
+                 return true
+             end
+         end
+@@ -635,7 +749,7 @@
+                 needed_tech_to_needed[node.name] = needed_techs(needed_tech_to_needed[node.name], needed_of(pebble_key))
+             end
+             -- A kept alternate path also takes what its recipes need where it's kept for (see counted_contexts), as a recipe's own tech takes what the recipe needs: the recipes on the witness of each recipe's first pebble in those contexts in context_sort_info, whose context says which room and abilities, within the room (witness_recipes.in_room)
+-            -- There the recipe is unlocked through a kept path, so its witness also takes what the path's research needs in that room
++            -- Crafting and the kept path's own research are traced separately in that room, so another old unlock cannot contribute unrelated research.
+             -- Like Electrolyte (Unlock 2) in the user's 2026-10-10 game, researched by crafting a crusher and kept for Vulcanus and Fulgora 2: the earliest way to craft one anywhere was Fulgora 2's own holmium plate recipe, which Vulcanus can't make, so it couldn't be a prerequisite (covers), while the plain holmium plate recipe that Vulcanus crafts crushers with can; and electrolyte's ingredients on Vulcanus come before it, as they come before Electrolyte (Unlock 1)
+             -- Not how to get to the room: that's the room's discovery and travel, which a recipe's own tech doesn't wait for either
+             local counted = counted_contexts(node.name)
+@@ -661,12 +775,32 @@
+                                 needed_tech_to_prev[node.name][prev_recipe_name] = true
+                             end
+                         end
++                        local room = top.context_room(context_sort_info.pebble_contexts[math.ceil(first)])
++                        local research_key = starting_recipes.trigger_key(node.name)
++                        if graph.nodes[research_key] == nil then
++                            research_key = gutils.key(node)
++                        end
++                        local research_ind = starting_recipes.goal(context_sort_info, research_key, room)
++                        if research_ind ~= nil then
++                            for prev_recipe_name, _ in pairs(witness_recipes.in_room(graph, context_sort_info, math.ceil(research_ind), gets_tech)) do
++                                if prev_recipe_name ~= recipe_name then
++                                    needed_tech_to_prev[node.name][prev_recipe_name] = true
++                                end
++                            end
++                        end
+                     end
+                 end
+             end
+         end
+     end
+     -- Preserve the research method actually copied, including its crafting/mining triggers.
++    -- A recipe with no current crafting witness still owns its existing research unlock. Removing that effect without creating a replacement silently deletes its research path.
++    for recipe_name, _ in pairs(recipe_to_source_tech) do
++        if gets_tech(recipe_name) and recipe_to_prev[recipe_name] == nil then
++            recipe_to_prev[recipe_name] = {}
++            recipe_to_needed[recipe_name] = {}
++        end
++    end
+     local research_recipes = {}
+     for recipe_name, _ in pairs(recipe_to_prev) do
+         if gets_tech(recipe_name) then
+@@ -713,7 +847,8 @@
+     for _, tech in pairs(data.raw.technology) do
+         local new_effects = {}
+         for _, effect in pairs(tech.effects or {}) do
+-            if effect.type ~= "unlock-recipe" or (retained_unlocks[tech.name] or {})[effect.recipe] ~= nil then
++            if effect.type ~= "unlock-recipe" or (retained_unlocks[tech.name] or {})[effect.recipe] ~= nil
++                or (discovery_grants[tech.name] or {})[effect.recipe] ~= nil then
+                 table.insert(new_effects, effect)
+             end
+         end
+@@ -738,7 +873,7 @@
+     for recipe_name, prev_recipes in pairs(recipe_to_prev) do
+         local recipe = data.raw.recipe[recipe_name]
+ 
+-        if recipe.enabled == false then
++        if recipe.enabled == false and free_rooms[recipe_name] == nil then
+             local prereqs = {}
+             -- Each of these gets a tech (see prev_recipes_of)
+             for prev_recipe_name, _ in pairs(prev_recipes) do
+@@ -760,6 +895,7 @@
+             local new_tech = {
+                 type = "technology",
+                 name = "exfret-rebuilt-" .. recipe_name .. "-suffix",
++                rebuild_source = research_before[recipe_to_source_tech[recipe_name]] and research_before[recipe_to_source_tech[recipe_name]].origin,
+                 localised_name = locale_utils.find_localised_name(data.raw.recipe[recipe_name]),
+                 icons = dupe.technology_icons(dupe.get_recipe_icons(recipe)),
+                 prerequisites = prereqs,
+@@ -1032,6 +1168,16 @@
+         -- That's when it comes after the discovery: it needs it, or it researches what the discovery researches (vanilla's lightning rod), or its recipe is made only where the discovery and the others of its room (all_handled: they unlock it too) discover, so nothing makes it before
+         -- Like a recipe only Vulcanus makes, whose tech's research is reached before Vulcanus's discovery, so the discovery couldn't be its prerequisite without taking away a context (covers)
+         local function can_drop(tech_name, recipe_name, discovery, all_handled)
++            -- Packaging on a discovered planet must not retire an unlock used in another room, including the starting room.
++            local contexts = context_sort_info.node_to_context_inds
++            local replacement = contexts[gutils.key("technology", discovery)] or {}
++            local source = contexts[gutils.key("technology", recipe_to_source_tech[recipe_name])] or {}
++            local recipe_contexts = contexts[gutils.key("recipe", recipe_name)] or {}
++            for context, _ in pairs(recipe_contexts) do
++                if source[context] ~= nil and replacement[context] == nil then
++                    return false
++                end
++            end
+             if needs(tech_name, discovery) then
+                 return true
+             end
+@@ -1103,7 +1249,7 @@
+                 local recipes = starting_recipes.route(graph, context_sort_info, room, goals, gets_tech)
+                 goals = {}
+                 for _, recipe_name in pairs(sorted_names(recipes)) do
+-                    if found[recipe_name] == nil then
++                    if found[recipe_name] == nil and placement_rooms[recipe_name] == nil then
+                         found[recipe_name] = true
+                         local tech_name = "exfret-rebuilt-" .. recipe_name .. "-suffix"
+                         for _, discovery in pairs(discoveries) do
+@@ -1288,7 +1434,7 @@
+                 return tech_name
+             end
+             return nil
+-        end)
++        end, nil, context_requirements)
+         local message = "Tech tree rebuild check: " .. num_cut .. " more prerequisites left out over " .. num_rounds .. " rounds"
+         if #still_lost == 0 and num_cut == 0 then
+             log("Tech tree rebuild check: the rebuilt game keeps everything the game had")
+@@ -1338,6 +1484,336 @@
+         end
+     end
+     log("Tech tree rebuild: " .. num_split .. " kept alternate unlock paths got techs of their own (Unlock 2 and up), copied from " .. #split_originals .. " original techs" .. (#split_originals > 0 and (": " .. table.concat(split_originals, ", ")) or ""))
++
++    -- Choose research on each planet, rejecting a source whose witness needs the recipe it would unlock.
++    -- Keep additional sources only for uncovered contexts, then compare their actual final research and prerequisites.
++    local placed_discoveries = {}
++    if context_sort_info ~= nil then
++        placement.grant_global_escape(data.raw.technology, escape_recipes, recipe_to_unit, placement_rooms, room_discoverers_before)
++        -- Choose remaining research against the unit recipes that placement will grant for free. Their old costs must not hide a newly viable local trigger or science route.
++        local graph = table.deepcopy(graph)
++        for room, recipes in pairs(escape_recipes) do
++            for recipe_name, _ in pairs(recipes) do
++                if recipe_to_unit[recipe_name] ~= nil then
++                    for discovery, _ in pairs(room_discoverers_before[room] or {}) do
++                        starting_recipes.grant(graph, recipe_name, discovery)
++                    end
++                end
++            end
++        end
++        local context_sort_info = top.sort(graph, nil, nil, {
++            complex_contexts = true,
++            home_contexts = true,
++        })
++        local no_tech_sort_info = top.sort(graph)
++        local available_unlockers = {}
++        for _, name in pairs(sorted_names(data.raw.technology)) do
++            local technology = data.raw.technology[name]
++            if technology.hidden ~= true then
++                for _, effect in pairs(technology.effects or {}) do
++                    if effect.type == "unlock-recipe" then
++                        available_unlockers[effect.recipe] = available_unlockers[effect.recipe] or {}
++                        table.insert(available_unlockers[effect.recipe], name)
++                    end
++                end
++            end
++        end
++        local function recipe_tech_in_room(recipe_name, room, context)
++            -- A starting recipe already folded into a discovery is represented by its actual unlocker, not its deleted per-recipe tech.
++            for _, name in pairs(available_unlockers[recipe_name] or {}) do
++                for _, discovered in pairs(top.discovered_rooms({
++                    type = "technology",
++                    name = name,
++                })) do
++                    if discovered.room == room then
++                        return name
++                    end
++                end
++            end
++            -- A primary can lack the context the ingredient's actual witness used; choose an alternate that supplies it instead.
++            local chosen
++            local first
++            for _, name in pairs(available_unlockers[recipe_name] or {}) do
++                local source = new_tech_sources[name] or (split_copies[name] or {}).original or name
++                local contexts = context_sort_info.node_to_context_inds[gutils.key("technology", source)] or {}
++                local rank = context ~= nil and contexts[context] or nil
++                if context == nil then
++                    for source_context, source_rank in pairs(contexts) do
++                        if top.context_home(source_context) == nil and top.context_room(source_context) == room and (rank == nil or source_rank < rank) then
++                            rank = source_rank
++                        end
++                    end
++                end
++                if rank ~= nil and (first == nil or rank < first) then
++                    chosen = name
++                    first = rank
++                end
++            end
++            if chosen ~= nil then
++                return chosen
++            end
++            return (available_unlockers[recipe_name] or {})[1]
++        end
++        local existing_branches = {}
++        for _, name in pairs(sorted_names(new_tech_recipes)) do
++            local recipe_name = new_tech_recipes[name]
++            existing_branches[recipe_name] = existing_branches[recipe_name] or {}
++            table.insert(existing_branches[recipe_name], name)
++        end
++        local discovery_closures = {}
++        local function final_needs(name)
++            if discovery_closures[name] == nil then
++                discovery_closures[name] = placement.needs(data.raw.technology, name)
++            end
++            return discovery_closures[name]
++        end
++        local function rank_in_room(node_key, room)
++            local first
++            for context, rank in pairs(context_sort_info.node_to_context_inds[node_key] or {}) do
++                if top.context_home(context) == nil and top.context_room(context) == room and (first == nil or rank < first) then
++                    first = rank
++                end
++            end
++            return first
++        end
++        local function prerequisites_at(root, rank, recipe_name, room)
++            if rank == nil then
++                return {}
++            end
++            local found = {}
++            local roots = {}
++            local context = context_sort_info.pebble_contexts[math.ceil(rank)]
++            -- Crafting requirements exclude the old recipe unlock: the new branch supplies that itself.
++            if graph.nodes[root].type ~= "recipe" then
++                table.insert(roots, math.ceil(rank))
++            else
++                for edge_key, _ in pairs(graph.nodes[root].pre) do
++                    local edge = graph.edges[edge_key]
++                    local input = graph.nodes[edge.start]
++                    local own_unlock = unlock_contraction.is_unlock_edge(graph, edge)
++                        or ((input.type == "recipe-unlock" or input.type == "recipe-tech-unlock") and input.name == recipe_name)
++                    if own_unlock == false then
++                        for _, source_context in pairs(top.edge_source_contexts(context_sort_info, edge, context)) do
++                            local source_rank = (context_sort_info.node_to_context_inds[edge.start] or {})[source_context]
++                            if source_rank ~= nil then
++                                table.insert(roots, math.ceil(source_rank))
++                            end
++                        end
++                    end
++                end
++            end
++            local path = top.path(graph, roots, context_sort_info, {
++                stop_if = function(node_key)
++                    local node = graph.nodes[node_key]
++                    return (node.type == "recipe" and gets_tech(node.name)) or node.type == "technology"
++                end,
++            })
++            for ind, _ in pairs(path.in_path) do
++                local node = graph.nodes[context_sort_info.pebble_keys[ind]]
++                if node.type == "recipe" and node.name ~= recipe_name and gets_tech(node.name) then
++                    local unlocker = recipe_tech_in_room(node.name, room, context_sort_info.pebble_contexts[ind])
++                    if unlocker ~= nil then
++                        found[unlocker] = true
++                    else
++                        table.insert(REBUILD_CHECK_FAILURES, recipe_name .. ": no surviving unlocker for required recipe " .. node.name)
++                    end
++                elseif node.type == "technology" and needed_for_more(node, graph) and gutils.key(node) ~= root then
++                    found[node.name] = true
++                end
++            end
++            return found
++        end
++        local function research_prerequisites(source, recipe_name, room)
++            local trigger_key = starting_recipes.trigger_key(source)
++            if graph.nodes[trigger_key] ~= nil then
++                local trigger_rank = starting_recipes.goal(context_sort_info, trigger_key, room) or rank_in_room(trigger_key, room)
++                if trigger_rank ~= nil then
++                    local found = prerequisites_at(trigger_key, trigger_rank, recipe_name, room)
++                    for gate, _ in pairs(copied_branches[source] or {}) do
++                        found[gate] = true
++                    end
++                    return found
++                end
++            end
++            local recipes, techs = witness_recipes.research(graph, no_tech_sort_info, source, gets_tech, function(name)
++                local node = graph.nodes[gutils.key("technology", name)]
++                return node ~= nil and needed_for_more(node, graph)
++            end, home_sets, preference_stats)
++            local found = {}
++            for name, _ in pairs(recipes or {}) do
++                if name ~= recipe_name then
++                    local unlocker = recipe_tech_in_room(name, room)
++                    if unlocker ~= nil then
++                        found[unlocker] = true
++                    end
++                end
++            end
++            for name, _ in pairs(techs or {}) do
++                found[name] = true
++            end
++            for gate, _ in pairs(copied_branches[source] or {}) do
++                found[gate] = true
++            end
++            return found
++        end
++        local branch_sources, failures, branch_rooms, branch_discoveries = placement.run(data.raw.technology, placement_rooms, escape_recipes, function(recipe_name, room, discovery)
++            local recipe_key = gutils.key("recipe", recipe_name)
++            local candidates = {}
++            local listed = {}
++            local function add(source)
++                if source ~= nil and listed[source] == nil then
++                    listed[source] = true
++                    table.insert(candidates, source)
++                end
++            end
++            -- A subsequent rebuild uses its existing planet branch first.
++            for _, name in pairs(existing_branches[recipe_name] or {}) do
++                if data.raw.technology[name] ~= nil then
++                    if final_needs(name)[discovery] ~= nil then
++                        add(new_tech_sources[name] or (split_copies[name] or {}).original or name)
++                    end
++                end
++            end
++            add(recipe_to_source_tech[recipe_name])
++            for _, source in pairs(unlockers[recipe_name] or {}) do
++                add(source.name)
++            end
++            local chosen = {}
++            local covered = {}
++            for _, source in pairs(candidates) do
++                local source_key = gutils.key("technology", source)
++                local rank = rank_in_room(source_key, room)
++                local descriptor = research_before[source]
++                if rank ~= nil and descriptor ~= nil then
++                    local contributes = false
++                    local supplied = {}
++                    local independent_at = {}
++                    local recipe_contexts = (context_requirements or context_sort_info.node_to_context_inds)[recipe_key] or {}
++                    -- Without a crafting witness, retain an independently reachable research source rather than erase the recipe's unlock.
++                    if next(recipe_contexts) == nil then
++                        local root_rank = math.ceil(rank)
++                        local path = top.path(graph, { root_rank }, context_sort_info, {
++                            stop_if = function(node_key) return node_key == recipe_key end,
++                        })
++                        local independent = true
++                        for ind, _ in pairs(path.in_path) do
++                            independent = independent and context_sort_info.pebble_keys[ind] ~= recipe_key
++                        end
++                        if independent then
++                            local context = context_sort_info.pebble_contexts[root_rank]
++                            supplied[context] = true
++                            contributes = covered[context] == nil
++                        end
++                    end
++                    for context, _ in pairs(recipe_contexts) do
++                        local source_rank = (context_sort_info.node_to_context_inds[source_key] or {})[context]
++                        if top.context_home(context) == nil and top.context_room(context) == room
++                            and source_rank ~= nil then
++                            local root_rank = math.ceil(source_rank)
++                            if independent_at[root_rank] == nil then
++                                local path = top.path(graph, { root_rank }, context_sort_info, {
++                                    stop_if = function(node_key) return node_key == recipe_key end,
++                                })
++                                independent_at[root_rank] = true
++                                for ind, _ in pairs(path.in_path) do
++                                    if context_sort_info.pebble_keys[ind] == recipe_key then
++                                        independent_at[root_rank] = false
++                                    end
++                                end
++                            end
++                            if independent_at[root_rank] == true then
++                                supplied[context] = true
++                                contributes = contributes or covered[context] == nil
++                            end
++                        end
++                    end
++                    if contributes then
++                        local recipe_rank = starting_recipes.goal(context_sort_info, recipe_key, room) or rank_in_room(recipe_key, room)
++                        local prerequisites = prerequisites_at(recipe_key, recipe_rank, recipe_name, room)
++                        for pre, _ in pairs(research_prerequisites(source, recipe_name, room)) do
++                            prerequisites[pre] = true
++                        end
++                        local unit = table.deepcopy(descriptor.unit)
++                        if unit ~= nil and unit.count ~= nil then
++                            unit.count = math.ceil(unit.count / math.max(1, descriptor.count))
++                        end
++                        table.insert(chosen, {
++                            unit = unit,
++                            research_trigger = descriptor.research_trigger,
++                            prerequisites = sorted_names(prerequisites),
++                            source = source,
++                            origin = descriptor.origin,
++                        })
++                        for context, _ in pairs(supplied) do
++                            covered[context] = true
++                        end
++                    end
++                end
++            end
++            return chosen
++        end)
++        placed_discoveries = branch_discoveries
++        for name, source in pairs(branch_sources) do
++            new_tech_sources[name] = source
++            is_new_tech[name] = true
++            for _, effect in pairs(data.raw.technology[name].effects) do
++                if effect.type == "unlock-recipe" then
++                    new_tech_recipes[name] = effect.recipe
++                end
++            end
++            if data.raw.technology[name].research_trigger ~= nil then
++                copied_trigger_sources[name] = source
++            end
++        end
++        for _, failure in pairs(failures) do
++            table.insert(REBUILD_CHECK_FAILURES, failure)
++        end
++    end
++    placement.gate_free(data.raw.technology, data.raw.recipe, free_rooms)
++    for recipe_name, rooms in pairs(free_rooms) do
++        placement_rooms[recipe_name] = rooms
++    end
++    -- Keep distinct discovery gates until context repair finishes: an ordinary prerequisite implying a gate can still be cut there.
++    local removed_unlocks = placement.deduplicate(data.raw.technology, placed_discoveries, true)
++    for name, _ in pairs(copied_trigger_sources) do
++        if data.raw.technology[name] == nil and removed_unlocks[name] == nil then
++            copied_trigger_sources[name] = nil
++        end
++    end
++    if before_sort_info ~= nil then
++        local final_prerequisites = {}
++        for name, tech in pairs(data.raw.technology) do
++            final_prerequisites[name] = table.deepcopy(tech.prerequisites or {})
++            -- Keep the explicit gate in the full list even when reduction only kept a prerequisite that implies it.
++            if placed_discoveries[name] ~= nil then
++                table.insert(final_prerequisites[name], placed_discoveries[name])
++            end
++        end
++        local _, _, still_lost = rebuild_check.run(before_sort_info, graph, context_sort_info, data.raw.technology, final_prerequisites, function(name)
++            return new_tech_sources[name] or (split_copies[name] or {}).original or (needed_tech_to_prev[name] ~= nil and name or nil)
++        end, function(name, prerequisite)
++            return placed_discoveries[name] == prerequisite
++        end, context_requirements)
++        for _, lost in pairs(still_lost) do
++            table.insert(REBUILD_CHECK_FAILURES, lost.node_key .. " @ " .. top.context_name(lost.context) .. ": context lost after final placement")
++        end
++    end
++    -- Context repair changes prerequisite sets too, so compare the actual final paths once more.
++    for name, replacement in pairs(placement.deduplicate(data.raw.technology, placed_discoveries)) do
++        removed_unlocks[name] = replacement
++    end
++    log("Tech tree rebuild: " .. #sorted_names(removed_unlocks) .. " provably redundant final unlocks removed")
++    for _, failure in pairs(placement.check(data.raw.technology, placement_rooms, escape_recipes, placed_discoveries, data.raw.recipe)) do
++        table.insert(REBUILD_CHECK_FAILURES, failure)
++    end
++    for _, failure in pairs(research_branches.missing_science(data.raw.technology, original_technologies)) do
++        table.insert(REBUILD_CHECK_FAILURES, failure)
++    end
++    table.sort(REBUILD_CHECK_FAILURES)
++    log("REBUILDCHECK verdict: " .. (#REBUILD_CHECK_FAILURES == 0 and "ok" or "FAILED") .. " (" .. #REBUILD_CHECK_FAILURES .. " failures)")
++    for i = 1, math.min(20, #REBUILD_CHECK_FAILURES) do
++        log("REBUILDCHECK " .. REBUILD_CHECK_FAILURES[i])
++    end
+     -- Techs a player sees at the start of the tree, with no prerequisites, though their recipe or research needs recipes other techs unlock (like crafting an item no starting recipe makes)
+     -- The recipes are from the witnesses above: a rebuilt tech's recipe and research (recipe_to_prev, research_requirements), a kept tech's own (needed_tech_to_prev), or a numbered copy's original's
+     local num_unplaced = 0
+@@ -1461,7 +1937,7 @@
+         undiscovered_message = undiscovered_message .. " (e.g. " .. table.concat(undiscovered_examples, ", ") .. ")"
+     end
+     log(undiscovered_message)
+-    trigger_promises.rebuild(data.raw.technology, copied_trigger_sources)
++    trigger_promises.rebuild(data.raw.technology, copied_trigger_sources, removed_unlocks)
+ end
+ 
+ -- Recycling recipes as the recycler would generate them from the game as it is now (see src/prototypes/recipes/recycling.lua)
+diff --git a/src/randomizations/rebuild/placement.lua b/src/randomizations/rebuild/placement.lua
+new file mode 100644
+--- /dev/null
++++ b/src/randomizations/rebuild/placement.lua
+@@ -0,0 +1,562 @@
++-- Final placement is per discovery, rather than per recipe's first witness.
++local unlocks = require("src/randomizations/rebuild/rebuild-unlocks")
++local technology_prerequisites = require("src/prototypes/technology/technology-prerequisites")
++
++local placement = {}
++
++local function names(set)
++    local found = {}
++    for name, _ in pairs(set or {}) do
++        table.insert(found, name)
++    end
++    table.sort(found)
++    return found
++end
++
++placement.needs = function(technologies, name)
++    local found = {}
++    local pending = { name }
++    while #pending > 0 do
++        local current = table.remove(pending)
++        if found[current] == nil then
++            found[current] = true
++            for _, pre in pairs((technologies[current] or {}).prerequisites or {}) do
++                table.insert(pending, pre)
++            end
++        end
++    end
++    return found
++end
++
++-- A canonical value, with array order preserved. Prerequisite sets are sorted separately.
++local function value_key(value)
++    if type(value) == "string" then
++        return "string:" .. #value .. ":" .. value
++    end
++    if type(value) ~= "table" then
++        return type(value) .. ":" .. tostring(value)
++    end
++    local entries = {}
++    for key, child in pairs(value) do
++        table.insert(entries, value_key(key) .. "=" .. value_key(child))
++    end
++    table.sort(entries)
++    return "{" .. table.concat(entries, ";") .. "}"
++end
++
++local function providers(technologies)
++    local found = {}
++    for _, name in pairs(names(technologies)) do
++        local tech = technologies[name]
++        if tech.hidden ~= true then
++            for _, effect in pairs(tech.effects or {}) do
++                if effect.type == "unlock-recipe" then
++                    found[effect.recipe] = found[effect.recipe] or {}
++                    found[effect.recipe][name] = true
++                end
++            end
++        end
++    end
++    return found
++end
++
++local function unordered_key(values)
++    local entries = {}
++    for _, value in pairs(values or {}) do
++        table.insert(entries, value_key(value))
++    end
++    table.sort(entries)
++    return entries
++end
++
++local function research_key(technology)
++    local unit = table.deepcopy(technology.unit)
++    if unit ~= nil then
++        unit.ingredients = unordered_key(unit.ingredients)
++    end
++    local trigger = table.deepcopy(technology.research_trigger)
++    if trigger ~= nil then
++        -- Installed 2.1 docs: CraftItemTechnologyTrigger.count defaults to 1; MineEntityTechnologyTrigger.entities are alternatives.
++        if trigger.type == "craft-item" then
++            trigger.count = trigger.count or 1
++        elseif trigger.type == "mine-entity" then
++            trigger.entities = unordered_key(trigger.entities)
++        end
++    end
++    return value_key({
++        unit = unit,
++        research_trigger = trigger,
++        effects = unordered_key(technology.effects),
++    })
++end
++
++-- Remove a path only with a proof: identical research/effects and a superset of another path's prerequisite closure. Different research paths remain distinct.
++placement.redundant = function(technologies, gates, defer_distinct_gates)
++    local found = {}
++    local closures = {}
++    for recipe, techs in pairs(providers(technologies)) do
++        local kept = {}
++        local ordered = names(techs)
++        local counts = {}
++        for _, name in pairs(ordered) do
++            closures[name] = placement.needs(technologies, name)
++            closures[name][name] = nil
++            counts[name] = #names(closures[name])
++        end
++        table.sort(ordered, function(a, b)
++            return counts[a] < counts[b] or (counts[a] == counts[b] and a < b)
++        end)
++        for _, name in pairs(ordered) do
++            local tech = technologies[name]
++            local only_unlocks = true
++            for _, effect in pairs(tech.effects or {}) do
++                only_unlocks = only_unlocks and effect.type == "unlock-recipe"
++            end
++            local signature = research_key(tech)
++            local replacement
++            for _, other in pairs(kept) do
++                if only_unlocks and other.signature == signature then
++                    local subset = true
++                    for pre, _ in pairs(closures[other.name]) do
++                        subset = subset and closures[name][pre] ~= nil
++                    end
++                    -- Distinct planet gates remain separate even when their research shares a later dependency.
++                    -- Fully equivalent final prerequisite closures still collapse across gates.
++                    if (gates or {})[name] ~= (gates or {})[other.name] then
++                        subset = subset and defer_distinct_gates ~= true
++                        for pre, _ in pairs(closures[name]) do
++                            subset = subset and closures[other.name][pre] ~= nil
++                        end
++                    end
++                    if subset then
++                        replacement = other.name
++                        break
++                    end
++                end
++            end
++            if replacement ~= nil then
++                found[name] = replacement
++            else
++                table.insert(kept, {
++                    name = name,
++                    signature = signature,
++                    recipe = recipe,
++                })
++            end
++        end
++    end
++    return found
++end
++
++placement.deduplicate = function(technologies, gates, defer_distinct_gates)
++    local removed = {}
++    -- Rewriting references can make another pair equivalent.
++    while true do
++        local replacements = placement.redundant(technologies, gates, defer_distinct_gates)
++        if next(replacements) == nil then
++            break
++        end
++        for _, tech in pairs(technologies) do
++            local seen = {}
++            local prerequisites = {}
++            for _, pre in pairs(tech.prerequisites or {}) do
++                pre = replacements[pre] or pre
++                if pre ~= tech.name and not seen[pre] then
++                    seen[pre] = true
++                    table.insert(prerequisites, pre)
++                end
++            end
++            tech.prerequisites = prerequisites
++        end
++        for name, replacement in pairs(replacements) do
++            removed[name] = replacement
++            technologies[name] = nil
++        end
++        technology_prerequisites.reduce(technologies)
++    end
++    -- Labels follow the surviving paths; internal IDs can keep gaps safely.
++    for _, techs in pairs(providers(technologies)) do
++        local labelled = {}
++        for name, _ in pairs(techs) do
++            local label = technologies[name].localised_name
++            if type(label) == "table" and label[1] == "propertyrandomizer-name.unlock-number" then
++                labelled[name] = true
++            end
++        end
++        local ordered = names(labelled)
++        for number, name in pairs(ordered) do
++            local tech = technologies[name]
++            local label = tech.localised_name
++            if type(label) == "table" and label[1] == "propertyrandomizer-name.unlock-number" then
++                if #ordered == 1 then
++                    tech.localised_name = label[2]
++                else
++                    label[3] = tostring(number)
++                end
++            end
++        end
++    end
++    return removed
++end
++
++local function append_effects(tech, effects)
++    tech.effects = tech.effects or {}
++    local existing = {}
++    for _, effect in pairs(tech.effects) do
++        existing[value_key(effect)] = true
++    end
++    for _, effect in pairs(effects) do
++        local key = value_key(effect)
++        if existing[key] == nil then
++            table.insert(tech.effects, table.deepcopy(effect))
++            existing[key] = true
++        end
++    end
++end
++
++placement.discovery_grants = function(technologies)
++    local grants = {}
++    for name, technology in pairs(technologies) do
++        local discovery = false
++        for _, effect in pairs(technology.effects or {}) do
++            discovery = discovery or effect.type == "unlock-space-location"
++        end
++        if discovery then
++            grants[name] = {}
++            for _, effect in pairs(technology.effects or {}) do
++                if effect.type == "unlock-recipe" then
++                    grants[name][effect.recipe] = true
++                end
++            end
++        end
++    end
++    return grants
++end
++
++-- Global recipes can support escape on a discovered planet while retaining paid research for the starting world and other planets.
++placement.grant_global_escape = function(technologies, critical, units, restricted, discoverers)
++    for room, recipes in pairs(critical) do
++        for recipe, _ in pairs(recipes) do
++            if units[recipe] ~= nil and restricted[recipe] == nil then
++                for discovery, _ in pairs(discoverers[room] or {}) do
++                    append_effects(technologies[discovery], {
++                        {
++                            type = "unlock-recipe",
++                            recipe = recipe,
++                        },
++                    })
++                end
++            end
++        end
++    end
++end
++
++-- Recipes enabled without research, or already granted only by discovery technologies, keep a free unlock at each accepted discovery.
++-- A recipe accepted in a room without a discovery keeps its starting/global path.
++placement.rooms_for_branches = function(branches, discoverers)
++    local found = {}
++    for name, gates in pairs(branches) do
++        local rooms = {}
++        for room, discoveries in pairs(discoverers) do
++            for discovery, _ in pairs(discoveries) do
++                if gates[discovery] ~= nil then
++                    rooms[room] = rooms[room] or {}
++                    rooms[room][discovery] = true
++                end
++            end
++        end
++        if next(rooms) ~= nil then
++            found[name] = rooms
++        end
++    end
++    return found
++end
++
++placement.free_rooms = function(technologies, recipes, accepted, discoverers, inherited)
++    local unlockers = providers(technologies)
++    local discovery_technologies = {}
++    for name, technology in pairs(technologies) do
++        for _, effect in pairs(technology.effects or {}) do
++            if effect.type == "unlock-space-location" then
++                discovery_technologies[name] = true
++            end
++        end
++    end
++    local found = {}
++    for name, recipe in pairs(recipes) do
++        local discovery_grant = recipe.enabled == false and next(unlockers[name] or {}) ~= nil
++        for source, _ in pairs(unlockers[name] or {}) do
++            discovery_grant = discovery_grant and discovery_technologies[source] == true
++        end
++        local restricted = next(recipe.surface_conditions or {}) ~= nil or (inherited or {})[name] ~= nil
++        if restricted or discovery_grant then
++            local rooms = {}
++            local all_discovered = true
++            local accepted_rooms = {}
++            if restricted then
++                accepted_rooms = (inherited or {})[name] or accepted(recipe)
++            else
++                -- A global recipe granted by discovery keeps those free grants; an ingredient's earliest planet doesn't turn it into paid research.
++                for room, discoveries in pairs(discoverers) do
++                    for source, _ in pairs(unlockers[name]) do
++                        if discoveries[source] ~= nil then
++                            accepted_rooms[room] = true
++                        end
++                    end
++                end
++            end
++            for room, _ in pairs(accepted_rooms) do
++                if discoverers[room] == nil then
++                    all_discovered = false
++                else
++                    rooms[room] = discoverers[room]
++                end
++            end
++            local free = recipe.enabled ~= false or discovery_grant
++            if free and all_discovered and next(rooms) ~= nil then
++                found[name] = rooms
++            end
++        end
++    end
++    return found
++end
++
++placement.gate_free = function(technologies, recipes, rooms)
++    local before = providers(technologies)
++    for recipe, recipe_rooms in pairs(rooms) do
++        recipes[recipe].enabled = false
++        local accepted_discoveries = {}
++        for _, discoveries in pairs(recipe_rooms) do
++            for discovery, _ in pairs(discoveries) do
++                accepted_discoveries[discovery] = true
++            end
++        end
++        for source, _ in pairs(before[recipe] or {}) do
++            if accepted_discoveries[source] == nil then
++                local kept = {}
++                for _, effect in pairs(technologies[source].effects or {}) do
++                    if effect.type ~= "unlock-recipe" or effect.recipe ~= recipe then
++                        table.insert(kept, effect)
++                    end
++                end
++                technologies[source].effects = kept
++            end
++        end
++        for _, discoveries in pairs(recipe_rooms) do
++            for discovery, _ in pairs(discoveries) do
++                append_effects(technologies[discovery], {
++                    {
++                        type = "unlock-recipe",
++                        recipe = recipe,
++                    },
++                })
++            end
++        end
++    end
++end
++
++-- rooms: recipe -> room -> set of discoveries. critical: room -> recipes on its escape route. research(recipe, room, discovery) supplies viable branch templates and their source technology, in preference order. No viable source is a failure, never permission to leave a recipe ahead of its discovery.
++placement.run = function(technologies, rooms, critical, research)
++    local before = providers(technologies)
++    local plans = {}
++    local replaced = {}
++    local branch_rooms = {}
++    local branch_discoveries = {}
++    local copied_from = {}
++    local failures = {}
++    for _, recipe in pairs(names(rooms)) do
++        local primary_name = unlocks.rebuilt_name(recipe)
++        local primary = technologies[primary_name]
++        if primary ~= nil and before[recipe] ~= nil then
++            -- Retained-path splitting may already have moved this prototype's unlock effect. The placement template still represents this recipe.
++            primary = table.deepcopy(primary)
++            local effects = {
++                {
++                    type = "unlock-recipe",
++                    recipe = recipe,
++                },
++            }
++            for _, effect in pairs(primary.effects or {}) do
++                if effect.type ~= "unlock-recipe" then
++                    table.insert(effects, effect)
++                end
++            end
++            primary.effects = effects
++            local branches = {}
++            local number = 1
++            for _, room in pairs(names(rooms[recipe])) do
++                branches[room] = {}
++                for _, discovery in pairs(names(rooms[recipe][room])) do
++                    if primary.unit ~= nil and (critical[room] or {})[recipe] ~= nil then
++                        append_effects(technologies[discovery], primary.effects)
++                        table.insert(branches[room], discovery)
++                    else
++                        local candidates = research(recipe, room, discovery)
++                        if #candidates == 0 then
++                            table.insert(failures, recipe .. " @ " .. room .. ": no independent research source after " .. discovery)
++                        end
++                        for _, candidate in pairs(candidates) do
++                            local name = number == 1 and primary_name or unlocks.numbered_name(recipe, number)
++                            number = number + 1
++                            local copy = table.deepcopy(primary)
++                            copy.name = name
++                            local label = primary.localised_name
++                            if type(label) == "table" and label[1] == "propertyrandomizer-name.unlock-number" then
++                                label = label[2]
++                            end
++                            if label ~= nil then
++                                copy.localised_name = {
++                                    "propertyrandomizer-name.unlock-number",
++                                    label,
++                                    tostring(number - 1),
++                                }
++                            end
++                            copy.hidden = nil
++                            copy.hidden_in_factoriopedia = nil
++                            copy.unit = table.deepcopy(candidate.unit)
++                            copy.research_trigger = table.deepcopy(candidate.research_trigger)
++                            copy.rebuild_source = candidate.origin or primary.rebuild_source
++                            copy.prerequisites = table.deepcopy(candidate.prerequisites or {})
++                            table.insert(copy.prerequisites, discovery)
++                            plans[name] = copy
++                            branch_rooms[name] = room
++                            branch_discoveries[name] = discovery
++                            copied_from[name] = candidate.source
++                            table.insert(branches[room], name)
++                        end
++                    end
++                end
++            end
++            -- Do not destroy the original on an unplaceable branch; the final verdict reports the defect.
++            local any = false
++            for _, branches_in_room in pairs(branches) do
++                any = any or #branches_in_room > 0
++            end
++            if any then
++                for old, _ in pairs(before[recipe]) do
++                    local tech = technologies[old]
++                    local packaged_here = false
++                    for _, branches_in_room in pairs(branches) do
++                        for _, branch in pairs(branches_in_room) do
++                            packaged_here = packaged_here or branch == old
++                        end
++                    end
++                    local kept = {}
++                    for _, effect in pairs(tech.effects or {}) do
++                        if packaged_here or effect.type ~= "unlock-recipe" or effect.recipe ~= recipe then
++                            table.insert(kept, effect)
++                        end
++                    end
++                    tech.effects = kept
++                    -- Only per-recipe techs can disappear. Discoveries retain their other effects and their place in progression.
++                    if #kept == 0 then
++                        replaced[old] = branches
++                    end
++                end
++            end
++        end
++    end
++    for old, _ in pairs(replaced) do
++        technologies[old] = nil
++    end
++    for name, tech in pairs(plans) do
++        technologies[name] = tech
++    end
++    -- Consumers on a planet take that planet's branch, including a discovery that now supplies an escape recipe. Global consumers retain one path.
++    for name, tech in pairs(technologies) do
++        local room = branch_rooms[name]
++        if room == nil then
++            for _, recipe_rooms in pairs(rooms) do
++                for candidate_room, discoveries in pairs(recipe_rooms) do
++                    if discoveries[name] ~= nil then
++                        room = candidate_room
++                    end
++                end
++            end
++        end
++        local prerequisites = {}
++        local seen = {}
++        for _, pre in pairs(tech.prerequisites or {}) do
++            if replaced[pre] ~= nil then
++                local branches = replaced[pre][room]
++                if branches == nil or #branches == 0 then
++                    for _, other_room in pairs(names(replaced[pre])) do
++                        if #replaced[pre][other_room] > 0 then
++                            branches = replaced[pre][other_room]
++                            break
++                        end
++                    end
++                end
++                pre = branches[1]
++            end
++            if pre ~= name and not seen[pre] then
++                seen[pre] = true
++                table.insert(prerequisites, pre)
++            end
++        end
++        tech.prerequisites = prerequisites
++    end
++    technology_prerequisites.reduce(technologies)
++    return copied_from, failures, branch_rooms, branch_discoveries
++end
++
++-- Checks every accepted discovery branch, independently of run's output maps.
++placement.check = function(technologies, rooms, critical, gates, recipes)
++    local failures = {}
++    local unlockers = providers(technologies)
++    local closures = {}
++    local function required(name)
++        if closures[name] == nil then
++            closures[name] = placement.needs(technologies, name)
++        end
++        return closures[name]
++    end
++    for recipe, recipe_rooms in pairs(rooms) do
++        if recipes ~= nil and recipes[recipe].enabled ~= false then
++            table.insert(failures, recipe .. ": enabled before its accepted discoveries")
++        end
++        for room, discoveries in pairs(recipe_rooms) do
++            for discovery, _ in pairs(discoveries) do
++                local found = false
++                for tech_name, _ in pairs(unlockers[recipe] or {}) do
++                    local tech = technologies[tech_name]
++                    if tech_name == discovery or required(tech_name)[discovery] ~= nil then
++                        if not (tech.unit ~= nil and (critical[room] or {})[recipe] ~= nil and tech_name ~= discovery) then
++                            found = true
++                        end
++                    end
++                end
++                if not found then
++                    table.insert(failures, recipe .. " @ " .. room .. ": missing unlock at/after " .. discovery)
++                end
++            end
++        end
++        for tech_name, _ in pairs(unlockers[recipe] or {}) do
++            local follows = false
++            local needed = required(tech_name)
++            for _, discoveries in pairs(recipe_rooms) do
++                for discovery, _ in pairs(discoveries) do
++                    follows = follows or needed[discovery] == true
++                end
++            end
++            if not follows then
++                table.insert(failures, tech_name .. ": unlock ahead of all accepted discoveries")
++            end
++        end
++    end
++    for name, replacement in pairs(placement.redundant(technologies, gates)) do
++        table.insert(failures, name .. ": redundant with " .. replacement)
++    end
++    for name, tech in pairs(technologies) do
++        for _, pre in pairs(tech.prerequisites or {}) do
++            if tech.hidden ~= true and required(pre)[name] ~= nil then
++                table.insert(failures, name .. ": prerequisite cycle through " .. pre)
++                break
++            end
++        end
++    end
++    table.sort(failures)
++    return failures
++end
++
++return placement
+diff --git a/src/randomizations/rebuild/rebuild-check.lua b/src/randomizations/rebuild/rebuild-check.lua
+--- a/src/randomizations/rebuild/rebuild-check.lua
++++ b/src/randomizations/rebuild/rebuild-check.lua
+@@ -6,24 +6,48 @@
+ local top = require("src/lib/sort/context-sort")
+ local technology_prerequisites = require("src/prototypes/technology/technology-prerequisites")
+ local unlock_contraction = require("src/logic/analysis/unlock-contraction")
++local protection = require("src/randomizations/unified/skeleton/protection")
+ 
+ local rebuild_check = {}
+ 
+ -- Times the rebuilt game is sorted again after leaving out prerequisites, before what it still lost is only logged
+ rebuild_check.MAX_ROUNDS = 3
+ 
+--- Whether the rebuilt game must keep a node's contexts: techs are what the rebuild replaces, and a recipe's unlock nodes only matter through the recipe, which also needs the rest of what it needs where it's made
++-- Whether the rebuilt game must keep a node's contexts: techs and their named triggers are replaced, and recipe unlock nodes matter through the recipe.
++-- Trigger promises follow the copied research source separately (technology-trigger-promises.lua and the unified check), since numbered IDs can carry different research after a rebuild.
+ local function is_kept(node)
+-    return node.type ~= "technology" and node.type ~= "recipe-tech-unlock" and node.type ~= "recipe-unlock"
++    return node.type ~= "technology" and node.type ~= "technology-trigger" and node.type ~= "recipe-tech-unlock" and node.type ~= "recipe-unlock"
++end
++
++-- Freeze the same safety obligations as the final checker, plus planetary escape goals. Optional isolatability must not force repair to strip real research prerequisites.
++rebuild_check.requirements = function(graph, sort_info)
++    local locked = protection.planet_locked_recipe_contexts(graph, sort_info)
++    local required = {}
++    for node_key, contexts in pairs(sort_info.node_to_context_inds) do
++        local node = graph.nodes[node_key]
++        if node ~= nil and is_kept(node) then
++            required[node_key] = {}
++            for context, _ in pairs(contexts) do
++                if top.context_home(context) == nil and protection.keeps_room(node, context) then
++                    local exact = protection.protects_isolatability(node) or node.keep_planetary_isolatability == true
++                        or (locked[node_key] or {})[context] ~= nil
++                    local needed = exact and context or protection.without_isolatability(context)
++                    required[node_key][needed] = true
++                end
++            end
++        end
++    end
++    return required
+ end
+ 
+ -- The pebbles of before_sort's game that the rebuilt game (after_graph, sorted as after_sort) lost, as a list of { node_key, context }
+ -- Home contexts don't count on their own: they only back isolatability (see skeleton/protection.lua), which the contexts they ride on show
+-rebuild_check.lost = function(before_sort, after_graph, after_sort)
++rebuild_check.lost = function(before_sort, after_graph, after_sort, required)
+     local lost = {}
+-    for node_key, contexts in pairs(before_sort.node_to_context_inds) do
++    for node_key, contexts in pairs(required or before_sort.node_to_context_inds) do
+         local node = after_graph.nodes[node_key]
+-        if node ~= nil and is_kept(node) then
++        local missing_recipe = required ~= nil and node == nil and gutils.deconstruct(node_key).type == "recipe"
++        if missing_recipe or (node ~= nil and is_kept(node)) then
+             local after_contexts = after_sort.node_to_context_inds[node_key] or {}
+             for context, _ in pairs(contexts) do
+                 if top.context_home(context) == nil and after_contexts[context] == nil then
+@@ -243,8 +267,9 @@
+ 
+ -- Sorts the game as the rebuild left it in technologies (data.raw.technology, with the prerequisites technology_prerequisites.reduce keeps), and leaves out prerequisites until it keeps every pebble before_sort has, sorting again after each round
+ -- full_prerequisites (tech name --> list) are the prerequisites before reduce; the ones left out come out of these lists, and technologies get them reduced again
++-- protected(tech, prerequisite), when supplied, keeps mandatory discovery gates even when a context cannot be restored with them.
+ -- Returns the number of prerequisites left out, the number of rounds that left some out, and the pebbles still lost (see rebuild_check.lost)
+-rebuild_check.run = function(before_sort, flat_graph, flat_sort, technologies, full_prerequisites, flat_tech_of)
++rebuild_check.run = function(before_sort, flat_graph, flat_sort, technologies, full_prerequisites, flat_tech_of, protected, required)
+     local num_cut = 0
+     local num_rounds = 0
+     local lost
+@@ -257,7 +282,7 @@
+             complex_contexts = true,
+             home_contexts = true,
+         })
+-        lost = rebuild_check.lost(before_sort, logic.graph, after_sort)
++        lost = rebuild_check.lost(before_sort, logic.graph, after_sort, required)
+         if #lost == 0 or num_rounds == rebuild_check.MAX_ROUNDS then
+             break
+         end
+@@ -265,7 +290,7 @@
+         for tech_name, prereqs in pairs(rebuild_check.cuts(lost, flat_graph, flat_sort, logic.graph, after_sort, flat_tech_of, full_prerequisites)) do
+             local kept = {}
+             for _, prereq in pairs(full_prerequisites[tech_name]) do
+-                if prereqs[prereq] == nil then
++                if prereqs[prereq] == nil or (protected ~= nil and protected(tech_name, prereq)) then
+                     table.insert(kept, prereq)
+                 else
+                     num_round = num_round + 1
+diff --git a/src/randomizations/rebuild/rebuild-unlocks.lua b/src/randomizations/rebuild/rebuild-unlocks.lua
+--- a/src/randomizations/rebuild/rebuild-unlocks.lua
++++ b/src/randomizations/rebuild/rebuild-unlocks.lua
+@@ -107,15 +107,14 @@
+ end
+ 
+ -- Whether a tech is one of a recipe's numbered unlocks
+-local function is_numbered(tech_name, recipe_name, technologies)
+-    local number = 2
+-    while technologies[unlocks.numbered_name(recipe_name, number)] ~= nil do
+-        if unlocks.numbered_name(recipe_name, number) == tech_name then
+-            return true
+-        end
+-        number = number + 1
+-    end
+-    return false
++local function is_numbered(tech_name, recipe_name)
++    local prefix = "exfret-rebuilt-" .. recipe_name .. "-unlock-"
++    local suffix = "-suffix"
++    if string.sub(tech_name, 1, #prefix) ~= prefix or string.sub(tech_name, -#suffix) ~= suffix then
++        return false
++    end
++    local number = tonumber(string.sub(tech_name, #prefix + 1, -#suffix - 1))
++    return number ~= nil and number >= 2 and number == math.floor(number)
+ end
+ 
+ -- Makes each kept alternate unlock path (unlocks.retained) a tech of its own, so that every tech still unlocks a single recipe (user, 2026-10-08)
+@@ -151,7 +150,7 @@
+                     "1",
+                 }
+             end
+-            if original ~= nil and not is_numbered(tech_name, recipe_name, technologies) then
++            if original ~= nil and not is_numbered(tech_name, recipe_name) then
+                 local number = 2
+                 while technologies[unlocks.numbered_name(recipe_name, number)] ~= nil do
+                     number = number + 1
+diff --git a/src/randomizations/rebuild/starting-recipes.lua b/src/randomizations/rebuild/starting-recipes.lua
+--- a/src/randomizations/rebuild/starting-recipes.lua
++++ b/src/randomizations/rebuild/starting-recipes.lua
+@@ -10,8 +10,34 @@
+ local bootstrap = require("src/logic/builders/bootstrap")
+ local gutils = require("src/lib/graph/graph-utils")
+ local top = require("src/lib/sort/context-sort")
++local unlock_contraction = require("src/logic/analysis/unlock-contraction")
+ 
+ local starting_recipes = {}
++
++-- Classify physical escape requirements with research already available. Otherwise a research cost that prevents local escape also hides the recipes that must be folded into discovery to make escape possible.
++starting_recipes.physical_graph = function(graph)
++    local physical = table.deepcopy(graph)
++    for _, node in pairs(physical.nodes) do
++        if node.type == "technology" then
++            local remove = {}
++            for edge_key, _ in pairs(node.pre) do
++                table.insert(remove, edge_key)
++            end
++            for _, edge_key in pairs(remove) do
++                gutils.remove_edge(physical, edge_key)
++            end
++        end
++    end
++    return physical
++end
++
++-- Expand a contracted unlock before adding an alternative: another edge directly into an AND recipe would require both technologies.
++starting_recipes.grant = function(graph, recipe, discovery)
++    local unlock = unlock_contraction.expand(graph, recipe)
++    if unlock ~= nil then
++        gutils.add_edge(graph, gutils.key("technology", discovery), unlock)
++    end
++end
+ 
+ -- Whether a context is in room, not a home context, and has every ability in ability_inds (indices like top.ISOLATABILITY)
+ local function has_abilities_in(context, room, ability_inds)
+diff --git a/src/randomizations/unified/execute.lua b/src/randomizations/unified/execute.lua
+--- a/src/randomizations/unified/execute.lua
++++ b/src/randomizations/unified/execute.lua
+@@ -51,6 +51,7 @@
+ local test_sort = require("tests/consistent-sort")
+ local planetary = require("src/randomizations/planetary/execute")
+ local skeleton_stats = require("src/randomizations/unified/skeleton/stats")
++local research_branches = require("src/prototypes/technology/research-branches")
+ 
+ local key = gutils.key
+ 
+@@ -217,12 +218,13 @@
+     end
+ 
+     if REMOVE_TECH_PREREQS and not repair_only then
++        local copied_branches = research_branches.of(data.raw.technology, unified_starting_data_raw.technology)
+         for _, tech in pairs(data.raw.technology) do
+             if not graph_customization.excluded("tech-prereqs", {
+                 type = "technology",
+                 name = tech.name,
+             }) then
+-                tech.prerequisites = {}
++                tech.prerequisites = research_branches.names(copied_branches[tech.name])
+             end
+         end
+     end
+diff --git a/src/randomizations/unified/handlers/tech-prereqs.lua b/src/randomizations/unified/handlers/tech-prereqs.lua
+--- a/src/randomizations/unified/handlers/tech-prereqs.lua
++++ b/src/randomizations/unified/handlers/tech-prereqs.lua
+@@ -1,4 +1,5 @@
+ local gutils = require("src/lib/graph/graph-utils")
++local research_branches = require("src/prototypes/technology/research-branches")
+ 
+ local tech_prereqs = {}
+ 
+@@ -37,9 +38,10 @@
+         tech.upgrade = false
+     end
+ 
+-    -- Now, since we claimed all tech prereqs, we should be safe to just clear them
++    -- Ordinary prerequisites can move; copied research's declared discovery roots remain mandatory.
++    local copied_branches = research_branches.of(data.raw.technology, unified_starting_data_raw and unified_starting_data_raw.technology)
+     for _, tech in pairs(data.raw.technology) do
+-        tech.prerequisites = {}
++        tech.prerequisites = research_branches.names(copied_branches[tech.name])
+     end
+ 
+     -- Finally, add prerequisites corresponding to base for each head
+@@ -60,4 +62,4 @@
+     end
+ end
+ 
+-return tech_prereqs
+\ No newline at end of file
++return tech_prereqs
+diff --git a/src/randomizations/unified/skeleton/check.lua b/src/randomizations/unified/skeleton/check.lua
+--- a/src/randomizations/unified/skeleton/check.lua
++++ b/src/randomizations/unified/skeleton/check.lua
+@@ -267,14 +267,21 @@
+         log_check("furnace collision on " .. collision.ingredient .. ": " .. table.concat(collision.recipes, ", "))
+     end
+ 
++    -- Rebuild runs after unified attempts. Its diagnostics belong to the final check and must never cause a unified retry.
++    local rebuild_failures = label == "MECHCHECK" and config.tech_tree_rebuild and REBUILD_CHECK_FAILURES or {}
++    rebuild_failures = rebuild_failures or {}
++    for _, failure in pairs(rebuild_failures) do
++        log_check("rebuild failure: " .. failure)
++    end
+     local verdict = {
+-        ok = #lost_recipes == 0 and num_hard_lost == 0 and num_hard_missing == 0 and #furnace_collisions == 0,
++        ok = #lost_recipes == 0 and num_hard_lost == 0 and num_hard_missing == 0 and #furnace_collisions == 0 and #rebuild_failures == 0,
+         unreachable = #lost_recipes,
+         lost = num_hard_lost,
+         missing = num_hard_missing,
+         furnace_collisions = #furnace_collisions,
++        rebuild_failures = #rebuild_failures,
+     }
+-    log_check("verdict: " .. (verdict.ok and "ok" or "FAILED") .. " (unreachable recipes " .. verdict.unreachable .. ", lost contexts " .. verdict.lost .. ", missing promised pebbles " .. verdict.missing .. ", furnace collisions " .. verdict.furnace_collisions .. ", not counting unprotected isolatability)")
++    log_check("verdict: " .. (verdict.ok and "ok" or "FAILED") .. " (unreachable recipes " .. verdict.unreachable .. ", lost contexts " .. verdict.lost .. ", missing promised pebbles " .. verdict.missing .. ", furnace collisions " .. verdict.furnace_collisions .. ", rebuild failures " .. verdict.rebuild_failures .. ", not counting unprotected isolatability)")
+     return verdict
+ end
+ 
+diff --git a/tests/configs.txt b/tests/configs.txt
+--- a/tests/configs.txt
++++ b/tests/configs.txt
+@@ -29,7 +29,7 @@
+ # skip SETTING: leave a setting out of generated configs
+ skip seed                   # each run picks its own seed
+ skip dump-data-raw          # writes all of data.raw to the log
+-skip tech-tree-rebuild      # unfinished: nothing reads it yet
++skip tech-tree-rebuild      # exercised by explicit rebuild configurations below
+ # The unified preview turns off the old graph randomizations, which generated configs like max are there to test, so it gets its own configs below
+ skip unified-preview
+ # Being worked on (visible for now only for that)
+@@ -111,6 +111,9 @@
+ config dupes-connections settings dupes=true planetary-connections=true
+ # Duplicates with the unified preview, planetary changes included (planet copies are made for them); the unified suite is wip
+ config dupes-preview unified seeds=1,2 unified-preview=true dev-unified=false dupes=true dupe-count=2
++# Final tree checks cover discovery placement, merged planet branches and equivalent unlocks; failures are hard failures even in the wip unified suite.
++config rebuild-tree settings seeds=1,2 dev-unified=false tech-tree-rebuild=true logistic=none production=none military=none misc=none
++config rebuild-dupes-preview unified seeds=0,1 unified-preview=true dev-unified=false dupes=true dupe-count=2 tech-tree-rebuild=true
+ # Global science cost ceilings, before/after recipes: each pack <=4x, arithmetic mean of ratios <2x.
+ # Run: python3 dev/run-tests.py settings --modset base --modset sa --only science-cost
+ # Missing baseline or final prices fail: every science pack must be covered.
+diff --git a/tests/unit/dev/test-rebuild-check.py b/tests/unit/dev/test-rebuild-check.py
+new file mode 100644
+--- /dev/null
++++ b/tests/unit/dev/test-rebuild-check.py
+@@ -0,0 +1,41 @@
++#!/usr/bin/env python3
++"""Rebuild acceptance failures cannot hide in experimental suites."""
++import importlib.util
++from pathlib import Path
++from types import SimpleNamespace
++import unittest
++
++spec = importlib.util.spec_from_file_location("runner", Path(__file__).resolve().parents[3] / "dev/run-tests.py")
++runner = importlib.util.module_from_spec(spec)
++spec.loader.exec_module(runner)
++
++
++class RebuildCheckTests(unittest.TestCase):
++    def test_final_failure_is_hard_in_wip_suite(self):
++        text = "REBUILDCHECK verdict: FAILED (3 failures)"
++        problems = runner.check_hard_limits(text)
++        self.assertEqual(len(problems), 1)
++        run = SimpleNamespace(config=SimpleNamespace(suite="unified"))
++        result = {"ok": False, "run": run, "hard_problems": problems}
++        self.assertTrue(runner.counted_failure(result, SimpleNamespace(wip={"unified"})))
++
++    def test_last_logged_verdict_is_final(self):
++        text = "REBUILDCHECK verdict: FAILED (3 failures)\nREBUILDCHECK verdict: ok (0 failures)"
++        self.assertEqual(runner.check_rebuild(text), [])
++
++    def test_enabled_rebuild_must_report_verdict(self):
++        text = "PRTEST setting propertyrandomizer-tech-tree-rebuild = true"
++        self.assertTrue(runner.check_rebuild(text))
++
++    def test_one_final_rebuild_satisfies_verdict_requirement(self):
++        text = (
++            "PRTEST setting propertyrandomizer-tech-tree-rebuild = true\n"
++            "UNIFIEDCHECK verdict: ok\n"
++            "REBUILDCHECK verdict: ok (0 failures)\n"
++            "MECHCHECK verdict: ok"
++        )
++        self.assertEqual(runner.check_rebuild(text), [])
++
++
++if __name__ == "__main__":
++    unittest.main()
+diff --git a/tests/unit/logic/builders/test-witness-recipes.lua b/tests/unit/logic/builders/test-witness-recipes.lua
+--- a/tests/unit/logic/builders/test-witness-recipes.lua
++++ b/tests/unit/logic/builders/test-witness-recipes.lua
+@@ -178,6 +178,42 @@
+     end
+     assert(names(witness_recipes.research(graph, sort_info, "copied-research", only_smelt)) == "smelt")
+     assert(witness_recipes.research(graph, sort_info, "unreachable-research", gets_tech) == nil)
++end)
++
++test("crafting witnesses exclude old unlock research while research witnesses retain it", function()
++    for _, contracted in pairs({
++        false,
++        true,
++    }) do
++        local graph = toy_graph()
++        local old = key("technology", "old-unlock")
++        gutils.add_node(graph, "technology", "old-unlock", { op = "AND" })
++        gutils.add_edge(graph, key("stuff", "fuel"), old)
++        local previous = old
++        if contracted == false then
++            for _, kind in pairs({
++                "recipe-tech-unlock",
++                "recipe-unlock",
++            }) do
++                local unlock = key(kind, "gear")
++                gutils.add_node(graph, kind, "gear", { op = "OR" })
++                gutils.add_edge(graph, previous, unlock)
++                previous = unlock
++            end
++        end
++        gutils.add_edge(graph, previous, key("recipe", "gear"))
++        for _, node in pairs(graph.nodes) do
++            logic.type_info[node.type] = logic.type_info[node.type] or {}
++        end
++        local sorted = top.sort(graph)
++        local first
++        for _, rank in pairs(sorted.node_to_context_inds[key("recipe", "gear")]) do
++            first = first == nil and rank or math.min(first, rank)
++        end
++        assert(names(witness_recipes.of(graph, sorted, first, gets_tech)) == "smelt")
++        assert(names(witness_recipes.in_room(graph, sorted, first, gets_tech)) == "smelt")
++        assert(names(witness_recipes.research(graph, sorted, "old-unlock", gets_tech)) == "make-fuel")
++    end
+ end)
+ 
+ test("a tech the rebuild keeps on the witness comes back too, and the witness goes on through it", function()
+diff --git a/tests/unit/prototypes/technology/test-research-branches.lua b/tests/unit/prototypes/technology/test-research-branches.lua
+new file mode 100644
+--- /dev/null
++++ b/tests/unit/prototypes/technology/test-research-branches.lua
+@@ -0,0 +1,112 @@
++local branches = require("src/prototypes/technology/research-branches")
++local tech_prereqs = require("src/randomizations/unified/handlers/tech-prereqs")
++local original = {
++    opening = {
++        effects = {
++            {
++                type = "unlock-space-location",
++                space_location = "test-opening",
++            },
++        },
++    },
++    owner = {
++        prerequisites = { "opening" },
++        effects = {
++            {
++                type = "unlock-space-location",
++                space_location = "test-owner",
++            },
++        },
++    },
++    copied = {
++        dupe_number = 2,
++        prerequisites = { "owner" },
++    },
++    ordinary = {
++        prerequisites = { "owner" },
++    },
++}
++local current = {
++    copied = { prerequisites = {} },
++    rebuilt = { rebuild_source = "copied" },
++    ordinary = {},
++}
++local found = branches.of(current, original)
++assert(table.concat(branches.names(found.copied), ",") == "owner")
++assert(table.concat(branches.names(found.rebuilt), ",") == "owner")
++assert(found.ordinary == nil)
++assert(current.copied.prerequisites[1] == nil, "finding branches does not mutate the game")
++assert(original.copied.prerequisites[1] == "owner")
++for name, technology in pairs(current) do
++    technology.name = name
++end
++data = {
++    raw = { technology = current },
++}
++unified_starting_data_raw = { technology = original }
++tech_prereqs.reflect({}, {}, {})
++assert(table.concat(current.copied.prerequisites, ",") == "owner", "the prerequisite handler must retain the copied planet's mandatory root")
++assert(table.concat(current.rebuilt.prerequisites, ",") == "owner")
++assert(#current.ordinary.prerequisites == 0, "ordinary prerequisites still use the handler's generated edges")
++print("ok - copied research keeps its latest discovery through clearing and rebuild provenance")
++
++original.owner.unit = { ingredients = { { "early-pack", 1 }, { "later-pack", 2 } } }
++original.copied.unit = { ingredients = { { "early-pack", 3 } } }
++original.ordinary.unit = { ingredients = { { "early-pack", 1 } } }
++original.triggered = {
++    dupe_number = 2,
++    prerequisites = { "owner" },
++    research_trigger = { type = "craft-item", item = "test-item" },
++}
++original.owner.dupe_number = 2
++assert(branches.price(original) == 1)
++assert(#original.copied.unit.ingredients == 2)
++assert(original.copied.unit.ingredients[1][2] == 3, "existing ingredient amounts survive pricing")
++assert(original.copied.unit.ingredients[2][1] == "later-pack")
++assert(original.copied.unit.ingredients[2][2] == 2)
++assert(#original.ordinary.unit.ingredients == 1, "ordinary research keeps its existing cost")
++assert(#original.owner.unit.ingredients == 2, "discovery itself keeps its existing cost")
++assert(original.triggered.unit == nil, "trigger research remains trigger research")
++assert(branches.price(original) == 0, "pricing is idempotent across preparation retries")
++print("ok - copied paid research consumes its discovery's later science before planning")
++
++local rebuilt = {
++    paid = {
++        rebuild_source = "copied",
++        unit = { ingredients = { { "early-pack", 3 } } },
++    },
++    folded = {
++        rebuild_source = "copied",
++        unit = { ingredients = { { "early-pack", 1 } } },
++        effects = { { type = "unlock-space-location", space_location = "test-owner" } },
++    },
++}
++local missing = branches.missing_science(rebuilt, original)
++assert(#missing == 1 and missing[1]:find("later-pack", 1, true))
++table.insert(rebuilt.paid.unit.ingredients, { "later-pack", 2 })
++assert(#branches.missing_science(rebuilt, original) == 0)
++print("ok - final validation catches a lost science input while exempting discovery packaging")
++
++rebuilt.inactive = { hidden = true, rebuild_source = "copied", unit = { ingredients = {} } }
++assert(#branches.missing_science(rebuilt, original) == 0, "inactive source technologies don't represent paid unlocks in the final tree")
++
++local function retry_world()
++    return {
++        owner = {
++            effects = { { type = "unlock-space-location", space_location = "test-owner" } },
++            unit = { ingredients = { { "later-pack", 1 } } },
++        },
++        copied = {
++            dupe_number = 2,
++            prerequisites = { "owner" },
++            unit = { ingredients = { { "early-pack", 1 } } },
++        },
++    }
++end
++local live, baseline = retry_world(), retry_world()
++assert(branches.prepare(live, baseline) == 1)
++live.copied.unit.ingredients = {}
++live = baseline
++assert(live.copied.unit.ingredients[2][1] == "later-pack", "restoring the retry baseline must retain later pricing")
++assert(branches.prepare(live, baseline) == 0)
++print("ok - retry restoration retains the costs the initial model planned")
+diff --git a/tests/unit/prototypes/technology/test-technology-trigger-promises.lua b/tests/unit/prototypes/technology/test-technology-trigger-promises.lua
+--- a/tests/unit/prototypes/technology/test-technology-trigger-promises.lua
++++ b/tests/unit/prototypes/technology/test-technology-trigger-promises.lua
+@@ -38,6 +38,11 @@
+ assert(table.concat(UNIFIED_TRIGGER_TAKERS["test-original"], ",") == "test-copy-b,test-kept,test-missing,test-next-copy")
+ print("ok - promises follow a further copy after its source is hidden")
+ 
++technologies["test-copy-b"] = nil
++trigger_promises.rebuild(technologies, {}, { ["test-copy-b"] = "test-next-copy" })
++assert(table.concat(UNIFIED_TRIGGER_TAKERS["test-original"], ",") == "test-kept,test-missing,test-next-copy")
++print("ok - deduplicating a trigger carrier transfers its promises to the surviving path")
++
+ UNIFIED_TRIGGER_TAKERS = nil
+ trigger_promises.rebuild(technologies, copied_from)
+ assert(UNIFIED_TRIGGER_TAKERS == nil)
+diff --git a/tests/unit/randomizations/rebuild/test-placement.lua b/tests/unit/randomizations/rebuild/test-placement.lua
+new file mode 100644
+--- /dev/null
++++ b/tests/unit/randomizations/rebuild/test-placement.lua
+@@ -0,0 +1,270 @@
++-- Run from the mod root: lua tests/unit/randomizations/rebuild/test-placement.lua
++function table.deepcopy(value)
++    if type(value) ~= "table" then
++        return value
++    end
++    local copy = {}
++    for key, child in pairs(value) do
++        copy[key] = table.deepcopy(child)
++    end
++    return copy
++end
++package.loaded["src/lib/random/rng"] = {}
++package.loaded["src/logic/init"] = { contexts = {}, type_info = {} }
++package.loaded["src/prototypes/data-utils"] = {}
++local placement = require("src/randomizations/rebuild/placement")
++local unlocks = require("src/randomizations/rebuild/rebuild-unlocks")
++
++local function effect(recipe)
++    return { type = "unlock-recipe", recipe = recipe }
++end
++local function unit()
++    return { count = 50, time = 30, ingredients = { { "test-pack", 1 } } }
++end
++local function trigger(item)
++    return { type = "craft-item", item = item, count = 1 }
++end
++local function tech(name, recipe, research, prerequisites)
++    local prototype = {
++        name = name,
++        type = "technology",
++        effects = recipe ~= nil and { effect(recipe) } or {},
++        prerequisites = prerequisites or {},
++    }
++    if research ~= nil and research.type ~= nil then
++        prototype.research_trigger = research
++    else
++        prototype.unit = research
++    end
++    return prototype
++end
++local function unlocked(technology, recipe)
++    for _, entry in pairs(technology.effects) do
++        if entry.type == "unlock-recipe" and entry.recipe == recipe then
++            return true
++        end
++    end
++    return false
++end
++
++local primary = unlocks.rebuilt_name("test-recipe")
++local rooms = {
++    ["test-recipe"] = {
++        ["planet: a"] = { ["find-a"] = true },
++        ["planet: b"] = { ["find-b"] = true },
++        ["planet: c"] = { ["find-c"] = true },
++    },
++}
++local function world(research)
++    local technologies = {
++        [primary] = tech(primary, "test-recipe", research, { "previous-science" }),
++        ["find-a"] = tech("find-a", nil, unit(), { "previous-science" }),
++        ["find-b"] = tech("find-b", nil, unit(), { "previous-science" }),
++        ["find-c"] = tech("find-c", nil, unit(), { "previous-science" }),
++        ["previous-science"] = tech("previous-science", nil, unit()),
++        ["consumer"] = tech("consumer", nil, unit(), { primary }),
++    }
++    for _, letter in pairs({ "a", "b", "c" }) do
++        table.insert(technologies["find-" .. letter].effects, {
++            type = "unlock-space-location",
++            space_location = letter,
++        })
++    end
++    return technologies
++end
++local function candidates(research)
++    return function(recipe, room, discovery)
++        return {
++            {
++                unit = research.type == nil and research or nil,
++                research_trigger = research.type ~= nil and research or nil,
++                source = "test-source",
++                prerequisites = { "previous-science" },
++            },
++        }
++    end
++end
++
++-- Screenshots 1 and 4: gating by the preceding science pack isn't gating by discovery.
++for _, research in pairs({ trigger("test-metal"), unit() }) do
++    local technologies = world(research)
++    local sources, failures = placement.run(technologies, rooms, {}, candidates(research))
++    assert(#failures == 0 and #placement.check(technologies, rooms, {}) == 0)
++    local count = 0
++    for name, source in pairs(sources) do
++        count = count + 1
++        assert(source == "test-source")
++        local needed = placement.needs(technologies, name)
++        local discoveries = 0
++        for _, discovery in pairs({ "find-a", "find-b", "find-c" }) do
++            discoveries = discoveries + (needed[discovery] and 1 or 0)
++        end
++        assert(discoveries == 1, "each path requires its own discovery, never all three")
++        assert(#technologies[name].prerequisites == 1, "discovery replaces its preceding science prerequisite")
++    end
++    assert(count == 3, "a merged recipe has one unlock path per discovery")
++end
++print("ok - trigger and noncritical unit recipes have independent branches after all three discoveries")
++
++-- A noncritical branch keeps dependencies required by its research, including another accepted planet.
++local with_research_dependency = world(unit())
++local _, research_failures, _, gates = placement.run(with_research_dependency, rooms, {}, function()
++    return { { unit = unit(), source = "test-source", prerequisites = { "find-c" } } }
++end)
++assert(#research_failures == 0)
++placement.deduplicate(with_research_dependency, gates)
++assert(#placement.check(with_research_dependency, rooms, {}, gates) == 0)
++local needed = placement.needs(with_research_dependency, primary)
++assert(needed["find-a"] and needed["find-c"], "keep both the branch's planet gate and its actual research dependency")
++assert(with_research_dependency[unlocks.numbered_name("test-recipe", 3)] ~= nil, "shared research requirements don't erase distinct planet branches")
++print("ok - noncritical branches keep required research unlocks alongside their own planet gate")
++
++-- Before context repair, a shared research prerequisite can make distinct gates look equivalent.
++local before_repair = world(unit())
++local _, _, _, repair_gates = placement.run(before_repair, rooms, {}, function()
++    return { { unit = unit(), source = "test-source", prerequisites = { "find-a", "find-b", "find-c" } } }
++end)
++assert(next(placement.deduplicate(before_repair, repair_gates, true)) == nil, "don't merge distinct gates before their indirect prerequisites can be cut")
++for name, gate in pairs(repair_gates) do
++    before_repair[name].prerequisites = { gate }
++end
++placement.deduplicate(before_repair, repair_gates)
++assert(#placement.check(before_repair, rooms, {}, repair_gates) == 0, "all gates survive repair and final deduplication")
++print("ok - final deduplication runs after context repair without losing a planet gate")
++
++-- Unit-cost escape recipes collapse only on the planets needing them for escape.
++local technologies = world(unit())
++local critical = {
++    ["planet: a"] = { ["test-recipe"] = true },
++    ["planet: c"] = { ["test-recipe"] = true },
++}
++local sources, failures = placement.run(technologies, rooms, critical, candidates(unit()))
++assert(#failures == 0 and #placement.check(technologies, rooms, critical) == 0)
++assert(unlocked(technologies["find-a"], "test-recipe") and unlocked(technologies["find-c"], "test-recipe"))
++assert(not unlocked(technologies["find-b"], "test-recipe"))
++local count = 0
++for _, _ in pairs(sources) do count = count + 1 end
++assert(count == 1 and placement.needs(technologies, primary)["find-b"])
++print("ok - unit-cost escape recipes are folded into each relevant discovery")
++
++-- All three packaging operations must happen before the shared tech disappears.
++technologies = world(unit())
++critical["planet: b"] = { ["test-recipe"] = true }
++placement.run(technologies, rooms, critical, candidates(unit()))
++assert(technologies[primary] == nil)
++for _, discovery in pairs({ "find-a", "find-b", "find-c" }) do
++    assert(unlocked(technologies[discovery], "test-recipe"))
++end
++assert(#placement.check(technologies, rooms, critical) == 0)
++print("ok - a shared escape recipe folds into all three discoveries")
++
++-- Screenshot 2/3: matching research and prerequisite closures don't justify another unlock.
++technologies = world(trigger("test-material"))
++local alternate = unlocks.numbered_name("test-recipe", 2)
++technologies[alternate] = tech(alternate, "test-recipe", trigger("test-material"), { "previous-science", "find-a" })
++technologies[primary].prerequisites = { "find-a" }
++technologies.consumer.prerequisites = { alternate }
++assert(next(placement.redundant(technologies)) ~= nil)
++placement.deduplicate(technologies)
++assert(technologies[alternate] == nil and technologies.consumer.prerequisites[1] == primary)
++assert(next(placement.deduplicate(technologies)) == nil, "deduplication is idempotent")
++technologies[alternate] = tech(alternate, "test-recipe", trigger("different-material"), { "find-a" })
++assert(next(placement.redundant(technologies)) == nil, "different research is a real alternate path")
++technologies[alternate].research_trigger = table.deepcopy(technologies[primary].research_trigger)
++for _, name in pairs({ primary, alternate }) do
++    table.insert(technologies[name].effects, { type = "test-bonus", modifier = 1 })
++end
++assert(next(placement.redundant(technologies)) == nil, "additional effects may need both technologies")
++print("ok - equivalent final unlocks merge, with prerequisites rewritten and distinct triggers preserved")
++
++technologies = world(trigger("test-material"))
++technologies[primary].prerequisites = { "find-a" }
++technologies[alternate] = table.deepcopy(technologies[primary])
++technologies[alternate].name = alternate
++technologies[alternate].research_trigger.count = 1
++assert(next(placement.redundant(technologies)) ~= nil, "an explicit default trigger count isn't another research path")
++for _, name in pairs({ primary, alternate }) do
++    technologies[name].research_trigger = { type = "mine-entity", entities = { "test-ore-a", "test-ore-b" } }
++end
++technologies[alternate].research_trigger.entities = { "test-ore-b", "test-ore-a" }
++assert(next(placement.redundant(technologies)) ~= nil, "mining alternatives don't depend on list order")
++for _, name in pairs({ primary, alternate }) do
++    technologies[name].research_trigger = nil
++    technologies[name].unit = unit()
++    technologies[name].unit.ingredients = { { "test-pack-a", 1 }, { "test-pack-b", 2 } }
++end
++technologies[alternate].unit.ingredients = { { "test-pack-b", 2 }, { "test-pack-a", 1 } }
++assert(next(placement.redundant(technologies)) ~= nil, "science input order isn't another research path")
++technologies[alternate].unit.ingredients[1][2] = 3
++assert(next(placement.redundant(technologies)) == nil, "different ingredient amounts remain distinct")
++print("ok - equivalent trigger defaults and unordered research inputs don't create duplicate unlocks")
++
++-- The validator catches each reported defect even when the placement pass is bypassed.
++technologies = world(trigger("test-material"))
++assert(#placement.check(technologies, rooms, {}) > 0, "science prerequisite doesn't satisfy discovery placement")
++technologies[primary].prerequisites = { "find-a" }
++assert(#placement.check(technologies, rooms, {}) > 0, "one discovery doesn't cover a three-planet recipe")
++technologies = world(unit())
++placement.run(technologies, rooms, {}, candidates(unit()))
++assert(#placement.check(technologies, rooms, critical) > 0, "unit-cost escape recipes must be folded")
++technologies = world(trigger("test-material"))
++local _, unplaceable = placement.run(technologies, rooms, {}, function() return {} end)
++assert(#unplaceable == 3 and technologies[primary] ~= nil)
++print("ok - regression checks reject misplaced, missing, unfurled and unplaceable branches")
++
++technologies = world(unit())
++technologies[primary].effects = {}
++technologies[primary].hidden = true
++technologies[alternate] = tech(alternate, "test-recipe", unit())
++placement.run(technologies, rooms, {}, candidates(unit()))
++assert(#placement.check(technologies, rooms, {}) == 0, "a moved primary effect must not leave empty planet branches")
++assert(unlocked(technologies[primary], "test-recipe"))
++print("ok - placement reconstructs a recipe effect moved away by retained-path splitting")
++
++local recipes = {
++    restricted = {
++        enabled = true,
++        surface_conditions = { {} },
++        accepted = { a = true },
++    },
++    starting = {
++        enabled = true,
++        surface_conditions = { {} },
++        accepted = { a = true, home = true },
++    },
++}
++local discoverers = { a = { ["find-a"] = true } }
++local free = placement.free_rooms(technologies, recipes, function(recipe) return recipe.accepted end, discoverers)
++assert(free.restricted ~= nil and free.starting == nil, "a starting-room path must remain enabled")
++assert(#placement.check(technologies, free, {}, nil, recipes) > 0, "the final check must reject enabled planet-only recipes")
++placement.gate_free(technologies, recipes, free)
++assert(recipes.restricted.enabled == false and recipes.starting.enabled == true)
++assert(unlocked(technologies["find-a"], "restricted"))
++assert(#placement.check(technologies, free, {}, nil, recipes) == 0)
++print("ok - enabled-recipe checks reject ungated planet recipes while preserving a starting-room path")
++
++recipes.relocated = {
++    enabled = false,
++    surface_conditions = { {} },
++    accepted = { a = true },
++}
++table.insert(technologies["find-b"].effects, { type = "unlock-space-location", space_location = "test-b" })
++table.insert(technologies["find-b"].effects, { type = "unlock-recipe", recipe = "relocated" })
++free = placement.free_rooms(technologies, recipes, function(recipe) return recipe.accepted end, discoverers)
++assert(free.relocated ~= nil, "a free discovery grant stays free when its crafting planet changes")
++placement.gate_free(technologies, recipes, free)
++assert(unlocked(technologies["find-a"], "relocated"))
++assert(not unlocked(technologies["find-b"], "relocated"))
++assert(#placement.check(technologies, free, {}, nil, recipes) == 0)
++print("ok - discovery grants follow their actual crafting planet without acquiring a second research cost")
++
++recipes.global_grant = { enabled = false }
++table.insert(technologies["find-b"].effects, { type = "unlock-recipe", recipe = "global_grant" })
++discoverers.b = { ["find-b"] = true }
++free = placement.free_rooms(technologies, recipes, function(recipe) return recipe.accepted or { home = true, a = true, b = true } end, discoverers)
++assert(free.global_grant.b ~= nil and free.global_grant.a == nil)
++placement.gate_free(technologies, recipes, free)
++assert(unlocked(technologies["find-b"], "global_grant"))
++assert(not unlocked(technologies["find-a"], "global_grant"))
++assert(#placement.check(technologies, free, {}, nil, recipes) == 0)
++print("ok - global recipes granted by discovery keep those free grants")
+diff --git a/tests/unit/randomizations/rebuild/test-rebuild-placement.lua b/tests/unit/randomizations/rebuild/test-rebuild-placement.lua
+new file mode 100644
+--- /dev/null
++++ b/tests/unit/randomizations/rebuild/test-rebuild-placement.lua
+@@ -0,0 +1,584 @@
++-- Run from the mod root: lua tests/unit/randomizations/rebuild/test-rebuild-placement.lua
++-- A planet's starting recipes come with its discovery in the tech tree rebuild (src/randomizations/rebuild/starting-recipes.lua, randomizations.rebuild_tech_tree in src/randomizations/rebuild/init.lua)
++function table.deepcopy(value)
++    if type(value) ~= "table" then
++        return value
++    end
++    local copy = {}
++    for key, child in pairs(value) do
++        copy[key] = table.deepcopy(child)
++    end
++    return copy
++end
++local logged = {}
++function log(message)
++    table.insert(logged, message)
++end
++serpent = { block = tostring }
++mods = {}
++config = { tech_tree_rebuild = true }
++randomizations = {}
++
++local ROOM_A = "planet: test-a"
++local ROOM_B = "planet: test-b"
++local ROOM_C = "planet: test-c"
++local research_branches = require("src/prototypes/technology/research-branches")
++local logic = {
++    contexts = {
++        [ROOM_A] = true,
++        [ROOM_B] = true,
++        [ROOM_C] = true,
++        ["planet: home"] = true,
++    },
++    type_info = {
++        room = { context = "room" },
++        technology = { context = true },
++    },
++}
++package.loaded["src/logic/state"] = logic
++package.loaded["src/logic/init"] = logic
++package.loaded["src/lib/random/rng"] = { int = function() return 1 end }
++package.loaded["src/prototypes/data-utils"] = {
++    -- Only the space locations of the discovery rule (see top.discovered_rooms), which are planets here
++    get_prot = function(class, name)
++        if class == "space-location" then
++            return {
++                type = "planet",
++                name = name,
++            }
++        end
++        return nil
++    end,
++}
++package.loaded["src/localisation/locale"] = { find_localised_name = function(recipe) return recipe.name end }
++package.loaded["src/prototypes/duplicates/dupe"] = {
++    get_recipe_icons = function() return {} end,
++    technology_icons = function(icons) return icons end,
++}
++package.loaded["src/prototypes/technology/technology-abilities"] = { bundle = function() return {} end }
++package.loaded["src/prototypes/entities/fluid-ports"] = {}
++package.loaded["src/prototypes/recipes/recycling"] = {}
++package.loaded["src/logic/builders/recycling-sources"] = {}
++package.loaded["src/prototypes/entities/crafter-slots"] = {}
++
++package.loaded["src/prototypes/surfaces/surface-sets"] = {
++    accepted = function(recipe) return recipe.test_rooms or {} end,
++    family_of = function(room) return room end,
++}
++local placement = require("src/randomizations/rebuild/placement")
++local rebuild_unlocks = require("src/randomizations/rebuild/rebuild-unlocks")
++local gutils = require("src/lib/graph/graph-utils")
++local top = require("src/lib/sort/context-sort")
++local starting_recipes = require("src/randomizations/rebuild/starting-recipes")
++-- These fixtures research techs straight from items, without the logic's science pack sets, so the discovery rule needs full home contexts rather than research ones (top.research_home_contexts)
++top.research_home_contexts = false
++-- Open nodes come out by key, so which of two techs that need the same things the sorts reach first is set by their names, whatever order pairs gives
++top.choose_open = function(open)
++    local first
++    for node_key, _ in pairs(open) do
++        if first == nil or node_key < first then
++            first = node_key
++        end
++    end
++    return first
++end
++-- Contexts are numbers (src/logic/contexts/contexts.lua) and edge abilities codes; fixtures write ability masks and edge abilities as they used to be written, like "10" and { [2] = true } (tests/unit/logic/contexts/contexts-for-tests.lua)
++local fx = require("tests/unit/logic/contexts/contexts-for-tests")
++require("src/randomizations/rebuild/init")
++-- Games are built like logic.build builds them: concrete.lua's unlock nodes, contracted where one technology unlocks a recipe (src/logic/analysis/unlock-contraction.lua), and pass-through nodes left out (src/logic/analysis/pass-through.lua)
++local pass_through = require("src/logic/analysis/pass-through")
++local reductions = require("src/logic/analysis/reductions")
++local unlock_contraction = require("src/logic/analysis/unlock-contraction")
++
++data = { raw = {} }
++function data:extend(prototypes)
++    for _, prototype in pairs(prototypes) do
++        self.raw[prototype.type][prototype.name] = prototype
++    end
++end
++
++-- A recipe with a tech of its own: research is a pack name, or a table { trigger = item name } for a tech researched by crafting that item
++local function recipe_with_tech(recipe_name, research)
++    data.raw.recipe[recipe_name] = {
++        type = "recipe",
++        name = recipe_name,
++        enabled = false,
++        results = {},
++    }
++    local tech = {
++        type = "technology",
++        name = recipe_name .. "-tech",
++        effects = {
++            {
++                type = "unlock-recipe",
++                recipe = recipe_name,
++            },
++        },
++    }
++    if type(research) == "table" then
++        tech.research_trigger = {
++            type = "craft-item",
++            item = research.trigger,
++        }
++    else
++        tech.unit = {
++            count = 1,
++            ingredients = {
++                {
++                    research,
++                    1,
++                },
++            },
++        }
++    end
++    data.raw.technology[tech.name] = tech
++end
++
++-- A tech discovering a planet, researched with a pack
++local function discovery(name, planet_name, pack)
++    data.raw.technology[name] = {
++        type = "technology",
++        name = name,
++        effects = {
++            {
++                type = "unlock-space-location",
++                space_location = planet_name,
++            },
++        },
++        unit = {
++            count = 1,
++            ingredients = {
++                {
++                    pack,
++                    1,
++                },
++            },
++        },
++    }
++end
++
++-- The game: build_world(node, recipe_node) adds the rooms, items and recipes, where node(kind, name, op, pres, extra) adds a node (with extra fields), its prerequisites by key, and recipe_node(name, pres) a recipe needing its unlock and pres, with the item it makes
++-- Techs come from data.raw.technology, as src/logic/builders/concrete.lua builds them: research edges gain automatability, and a trigger tech goes through its technology-trigger node
++local function world(build_world)
++    data.raw = {
++        lab = {},
++        recipe = {},
++        technology = {},
++    }
++    logic.build = function()
++        local graph = {
++            nodes = {},
++            edges = {},
++            sources = {},
++        }
++        local function node(kind, name, op, pres, extra)
++            logic.type_info[kind] = logic.type_info[kind] or {}
++            local key = gutils.key(kind, name)
++            if graph.nodes[key] == nil then
++                local fields = { op = op }
++                for field, value in pairs(extra or {}) do
++                    fields[field] = value
++                end
++                gutils.add_node(graph, kind, name, fields)
++            end
++            for _, pre in pairs(pres or {}) do
++                gutils.add_edge(graph, pre, key)
++            end
++            return key
++        end
++        local function recipe_node(name, pres)
++            local unlock = node("recipe-tech-unlock", name, "OR")
++            if data.raw.recipe[name].enabled ~= false then
++                gutils.add_edge(graph, node("start", "", "AND"), unlock)
++            end
++            local all = { node("recipe-unlock", name, "OR", { unlock }) }
++            for _, pre in pairs(pres) do
++                table.insert(all, pre)
++            end
++            local key = node("recipe", name, "AND", all)
++            return node("item", name .. "-product", "OR", { key })
++        end
++        build_world(node, recipe_node)
++        local research = fx.edge({ [2] = true })
++        for name, prototype in pairs(data.raw.technology) do
++            local key = node("technology", name, "AND")
++            if prototype.unit ~= nil then
++                for _, ingredient in pairs(prototype.unit.ingredients) do
++                    gutils.add_edge(graph, gutils.key("item", ingredient[1]), key, { abilities = research })
++                end
++            elseif prototype.research_trigger ~= nil then
++                local trigger = node("technology-trigger", name, "OR", { gutils.key("item", prototype.research_trigger.item) })
++                gutils.add_edge(graph, trigger, key, { abilities = research })
++            end
++        end
++        for name, prototype in pairs(data.raw.technology) do
++            local key = gutils.key("technology", name)
++            for _, pre in pairs(prototype.prerequisites or {}) do
++                gutils.add_edge(graph, gutils.key("technology", pre), key, { abilities = research })
++            end
++            for _, effect in pairs(prototype.effects or {}) do
++                if effect.type == "unlock-recipe" then
++                    gutils.add_edge(graph, key, gutils.key("recipe-tech-unlock", effect.recipe))
++                end
++            end
++        end
++        if reductions.enabled then
++            unlock_contraction.contract(graph)
++            pass_through.contract(graph)
++        end
++        logic.graph = graph
++    end
++end
++
++local function sort()
++    logic.build()
++    return top.sort(logic.graph, nil, nil, {
++        complex_contexts = true,
++        home_contexts = true,
++    })
++end
++
++local accepted = {
++    [ROOM_A] = true,
++    [ROOM_B] = true,
++    [ROOM_C] = true,
++}
++local function fixture(with_unit, critical)
++    REBUILD_CONTEXT_BASELINE = nil
++    world(function(node, recipe_node)
++        local start = node("start", "", "AND")
++        local home = node("room", "planet: home", "OR", { start })
++        node("item", "test-pack", "OR", { home })
++        local inputs = {}
++        for _, letter in pairs({ "a", "b", "c" }) do
++            local room = node("room", "planet: test-" .. letter, "OR", { node("technology", "find-" .. letter, "AND") })
++            table.insert(inputs, room)
++        end
++        local material = node("item", "test-local-metal", "OR", inputs)
++        local product = recipe_node("test-merged", { material })
++        if critical then
++            node("room-launch", "", "OR", { product }, {
++                rocket_goal = "launch",
++                keep_planetary_isolatability = true,
++            })
++        end
++    end)
++    recipe_with_tech("test-merged", with_unit and "test-pack" or { trigger = "test-local-metal" })
++    data.raw.recipe["test-merged"].surface_conditions = { { property = "test-property", min = 1 } }
++    data.raw.recipe["test-merged"].test_rooms = accepted
++    for _, letter in pairs({ "a", "b", "c" }) do
++        discovery("find-" .. letter, "test-" .. letter, "test-pack")
++    end
++end
++
++for _, contract in pairs({ false, true }) do
++    reductions.enabled = contract
++    for _, with_unit in pairs({ false, true }) do
++        for _, critical in pairs({ false, true }) do
++            fixture(with_unit, critical)
++            local before = sort()
++            local recipe_key = gutils.key("recipe", "test-merged")
++            for room, _ in pairs(accepted) do
++                assert(top.isolatable_in(before.node_to_context_inds[recipe_key], room))
++            end
++            for iteration = 1, 2 do
++                randomizations.rebuild_tech_tree()
++                for _, failure in pairs(REBUILD_CHECK_FAILURES) do print(failure) end
++                assert(#REBUILD_CHECK_FAILURES == 0, "the complete rebuild must pass its final structural and context checks")
++                local after = sort()
++                for room, _ in pairs(accepted) do
++                    assert(top.isolatable_in(after.node_to_context_inds[recipe_key], room), "every planet retains local production")
++                end
++                local paths = {}
++                for name, technology in pairs(data.raw.technology) do
++                    for _, effect in pairs(technology.effects or {}) do
++                        if effect.type == "unlock-recipe" and effect.recipe == "test-merged" then
++                            paths[name] = true
++                        end
++                    end
++                end
++                local count = 0
++                for name, _ in pairs(paths) do
++                    count = count + 1
++                    if with_unit and critical then
++                        assert(string.sub(name, 1, 5) == "find-", "escape recipe is folded into discoveries")
++                    else
++                        local discoveries = 0
++                        local needed = placement.needs(data.raw.technology, name)
++                        for _, letter in pairs({ "a", "b", "c" }) do
++                            discoveries = discoveries + (needed["find-" .. letter] and 1 or 0)
++                        end
++                        assert(discoveries == 1, "one independent discovery per recipe unlock")
++                    end
++                end
++                assert(count == 3, "exactly three paths on both rebuilds")
++            end
++        end
++    end
++end
++print("ok - complete rebuild twice preserves three independent planet branches, folding only unit-cost escape recipes, on full and contracted graphs")
++
++for _, contract in pairs({ false, true }) do
++    reductions.enabled = contract
++    fixture(true, false)
++    data.raw.recipe["test-merged"].enabled = true
++    data.raw.technology["test-merged-tech"] = nil
++    for iteration = 1, 2 do
++        randomizations.rebuild_tech_tree()
++        assert(data.raw.recipe["test-merged"].enabled == false, "planet-only free recipes must not start enabled")
++        assert(data.raw.technology[rebuild_unlocks.rebuilt_name("test-merged")] == nil, "free discovery unlocks must not gain a separate paid tech on either rebuild")
++        assert(#REBUILD_CHECK_FAILURES == 0)
++        local paths = 0
++        for name, technology in pairs(data.raw.technology) do
++            for _, effect in pairs(technology.effects or {}) do
++                if effect.type == "unlock-recipe" and effect.recipe == "test-merged" then
++                    assert(string.sub(name, 1, 5) == "find-")
++                    paths = paths + 1
++                end
++            end
++        end
++        assert(paths == 3, "each accepted discovery grants the free recipe")
++    end
++end
++print("ok - enabled planet recipes become free discovery unlocks and remain free on a second rebuild")
++
++for _, contract in pairs({
++    false,
++    true,
++}) do
++    reductions.enabled = contract
++    REBUILD_CONTEXT_BASELINE = nil
++    world(function(node, recipe_node)
++        local start = node("start", "", "AND")
++        local home = node("room", "planet: home", "OR", { start })
++        node("item", "test-pack", "OR", { home })
++        local previous = home
++        for stage = 1, 20 do
++            previous = node("test-stage", tostring(stage), "AND", { previous })
++        end
++        node("item", "test-selected-pack", "OR", { previous })
++        recipe_node("test-unrelated-trigger", { home })
++        recipe_node("test-target", { home })
++    end)
++    recipe_with_tech("test-unrelated-trigger", "test-pack")
++    recipe_with_tech("test-target", "test-selected-pack")
++    local other = table.deepcopy(data.raw.technology["test-target-tech"])
++    other.name = "test-early-alternate"
++    other.unit = nil
++    other.research_trigger = {
++        type = "craft-item",
++        item = "test-unrelated-trigger-product",
++    }
++    other.prerequisites = { "test-target-tech" }
++    data.raw.technology[other.name] = other
++    randomizations.rebuild_tech_tree()
++    assert(#REBUILD_CHECK_FAILURES == 0)
++    local rebuilt = data.raw.technology[rebuild_unlocks.rebuilt_name("test-target")]
++    assert(rebuilt.unit.ingredients[1][1] == "test-selected-pack")
++    for _, pre in pairs(rebuilt.prerequisites or {}) do
++        assert(pre ~= rebuild_unlocks.rebuilt_name("test-unrelated-trigger"), "the old alternate's trigger must not leak into the copied unit's prerequisites")
++    end
++end
++print("ok - full rebuild excludes unrelated old unlock research on full and contracted graphs")
++
++for _, critical in pairs({
++    false,
++    true,
++}) do
++    REBUILD_CONTEXT_BASELINE = nil
++    world(function(node, recipe_node)
++        local start = node("start", "", "AND")
++        local home = node("room", "planet: home", "OR", { start })
++        node("item", "test-pack", "OR", { home })
++        node("item", "test-later-pack", "OR", { home })
++        local room = node("room", ROOM_B, "OR", { node("technology", "find-b", "AND") })
++        local material = node("item", "test-owned-material", "OR", { home, room })
++        local product = recipe_node("test-owned", { material })
++        if critical == true then
++            node("room-launch", "", "AND", { product, room }, {
++                rocket_goal = "launch",
++                keep_planetary_isolatability = true,
++            })
++        end
++    end)
++    recipe_with_tech("test-owned", "test-pack")
++    discovery("find-b", "test-b", "test-later-pack")
++    table.insert(data.raw.technology["find-b"].unit.ingredients, { "test-pack", 1 })
++    data.raw.technology["test-owned-tech"].dupe_number = 2
++    data.raw.technology["test-owned-tech"].prerequisites = { "find-b" }
++    assert(research_branches.price(data.raw.technology) == 1)
++    unified_starting_data_raw = table.deepcopy(data.raw)
++    -- Reproduce the cleared prerequisite boundary without changing the original ownership record.
++    data.raw.technology["test-owned-tech"].prerequisites = {}
++    for iteration = 1, 2 do
++        randomizations.rebuild_tech_tree()
++        for _, failure in pairs(REBUILD_CHECK_FAILURES) do print(failure) end
++        assert(#REBUILD_CHECK_FAILURES == 0)
++        local primary_name = rebuild_unlocks.rebuilt_name("test-owned")
++        if critical == true then
++            assert(data.raw.technology[primary_name] == nil, "copied escape research remains free at discovery on repeated rebuilds")
++        else
++            local primary_tech = data.raw.technology[primary_name]
++            assert(placement.needs(data.raw.technology, primary_name)["find-b"])
++            local ingredients = {}
++            for _, ingredient in pairs(primary_tech.unit.ingredients) do
++                ingredients[ingredient[1]] = true
++            end
++            assert(ingredients["test-pack"], "copied research retains its original science cost behind the discovery")
++            assert(ingredients["test-later-pack"], "copied paid research consumes later science as planned before unified")
++        end
++    end
++end
++unified_starting_data_raw = nil
++print("ok - copied research keeps its declared planet and later science cost, with escape recipes folded, over two rebuilds")
++
++-- A reachable research source can still rely on the recipe it would unlock.
++-- The alternate enables the recipe, letting the bad source become reachable later.
++fixture(false, false)
++local primary = rebuild_unlocks.rebuilt_name("test-merged")
++local bad = data.raw.technology["test-merged-tech"]
++data.raw.technology[bad.name] = nil
++bad.name = primary
++bad.research_trigger.item = "test-merged-product"
++data.raw.technology[primary] = bad
++data.raw.technology["test-independent-source"] = table.deepcopy(bad)
++data.raw.technology["test-independent-source"].name = "test-independent-source"
++data.raw.technology["test-independent-source"].research_trigger.item = "test-local-metal"
++randomizations.rebuild_tech_tree()
++assert(#REBUILD_CHECK_FAILURES == 0)
++for _, technology in pairs(data.raw.technology) do
++    for _, effect in pairs(technology.effects or {}) do
++        if effect.type == "unlock-recipe" and effect.recipe == "test-merged" then
++            assert(technology.research_trigger.item == "test-local-metal", "reject self-dependent trigger sources when choosing planet branches")
++        end
++    end
++end
++print("ok - a self-dependent copied trigger is replaced by an independent unlock source")
++
++-- A branch's witness can include a starting recipe whose tech was already folded into discovery.
++REBUILD_CONTEXT_BASELINE = nil
++world(function(node, recipe_node)
++    local start = node("start", "", "AND")
++    local home = node("room", "planet: home", "OR", { start })
++    node("item", "test-pack", "OR", { home })
++    local b = node("room", ROOM_B, "OR", { node("technology", "find-b", "AND") })
++    node("item", "test-b-pack", "OR", { b })
++    local bootstrap = recipe_node("test-bootstrap", { b })
++    recipe_node("test-dependent", { bootstrap })
++    node("room-launch", "", "OR", { bootstrap }, {
++        keep_planetary_isolatability = true,
++        rocket_goal = "launch",
++    })
++end)
++discovery("find-b", "test-b", "test-pack")
++recipe_with_tech("test-bootstrap", "test-b-pack")
++recipe_with_tech("test-dependent", { trigger = "test-bootstrap-product" })
++data.raw.recipe["test-dependent"].surface_conditions = { { property = "test-property", min = 1 } }
++data.raw.recipe["test-dependent"].test_rooms = { [ROOM_B] = true }
++randomizations.rebuild_tech_tree()
++assert(data.raw.technology[rebuild_unlocks.rebuilt_name("test-bootstrap")] == nil, "the fixture must fold the starting recipe")
++assert(#REBUILD_CHECK_FAILURES == 0)
++for name, technology in pairs(data.raw.technology) do
++    for _, prerequisite in pairs(technology.prerequisites or {}) do
++        assert(data.raw.technology[prerequisite] ~= nil, name .. " references deleted tech " .. prerequisite)
++    end
++end
++print("ok - planet branches resolve starting recipes through their surviving discovery unlocker")
++
++for _, contracted in pairs({ false, true }) do
++    reductions.enabled = contracted
++    REBUILD_CONTEXT_BASELINE = nil
++    world(function(node, recipe_node)
++        local start = node("start", "", "AND")
++        local home = node("room", "planet: home", "OR", { start })
++        node("item", "test-pack", "OR", { home })
++        local b = node("room", ROOM_B, "OR", { node("technology", "find-b", "AND") })
++        local unavailable = node("item", "test-unavailable-input", "OR")
++        recipe_node("test-unwitnessed", { b, unavailable })
++    end)
++    recipe_with_tech("test-unwitnessed", "test-pack")
++    discovery("find-b", "test-b", "test-pack")
++    data.raw.recipe["test-unwitnessed"].surface_conditions = { { property = "test-property", min = 1 } }
++    data.raw.recipe["test-unwitnessed"].test_rooms = { [ROOM_B] = true }
++    for iteration = 1, 2 do
++        randomizations.rebuild_tech_tree()
++        assert(#REBUILD_CHECK_FAILURES == 0)
++        local primary_name = rebuild_unlocks.rebuilt_name("test-unwitnessed")
++        local primary_tech = data.raw.technology[primary_name]
++        assert(primary_tech ~= nil and primary_tech.hidden ~= true, "lack of a crafting witness must not erase an existing research unlock")
++        assert(primary_tech.effects[1].recipe == "test-unwitnessed")
++        assert(placement.needs(data.raw.technology, primary_name)["find-b"])
++    end
++end
++print("ok - currently unwitnessed recipes retain their existing research and discovery gate")
++
++for _, contracted in pairs({ false, true }) do
++    reductions.enabled = contracted
++    REBUILD_CONTEXT_BASELINE = nil
++    world(function(node, recipe_node)
++        local start = node("start", "", "AND")
++        local home = node("room", "planet: home", "OR", { start })
++        node("item", "test-pack", "OR", { home })
++        local b = node("room", ROOM_B, "OR", { node("technology", "find-b", "AND") })
++        local c = node("room", ROOM_C, "OR", { node("technology", "find-c", "AND") })
++        node("item", "test-foreign-pack", "OR", { c })
++        local product = recipe_node("test-escape-cost", { b })
++        node("room-launch", "", "AND", { product, b }, {
++            rocket_goal = "launch",
++            keep_planetary_isolatability = true,
++        })
++    end)
++    recipe_with_tech("test-escape-cost", "test-foreign-pack")
++    discovery("find-b", "test-b", "test-pack")
++    discovery("find-c", "test-c", "test-pack")
++    data.raw.recipe["test-escape-cost"].surface_conditions = { { property = "test-property", min = 1 } }
++    data.raw.recipe["test-escape-cost"].test_rooms = { [ROOM_B] = true }
++    local goal = gutils.key("room-launch", "")
++    assert(starting_recipes.goal(sort(), goal, ROOM_B) == nil, "foreign research hides local escape in the original research graph")
++    local planned = table.deepcopy(logic.graph)
++    starting_recipes.grant(planned, "test-escape-cost", "find-b")
++    local planned_sort = top.sort(planned, nil, nil, { complex_contexts = true, home_contexts = true })
++    assert(starting_recipes.goal(planned_sort, goal, ROOM_B) ~= nil, "a planned grant is an alternative to the paid unlock, including on contracted graphs")
++    randomizations.rebuild_tech_tree()
++    assert(#REBUILD_CHECK_FAILURES == 0)
++    assert(data.raw.technology[rebuild_unlocks.rebuilt_name("test-escape-cost")] == nil)
++    local granted = false
++    for _, effect in pairs(data.raw.technology["find-b"].effects) do
++        granted = granted or effect.recipe == "test-escape-cost"
++    end
++    assert(granted, "physical escape requirements fold into discovery even when their old research prevents isolation")
++    assert(starting_recipes.goal(sort(), goal, ROOM_B) ~= nil)
++end
++print("ok - research costs can't hide the physical escape recipes that must become discovery grants")
++
++REBUILD_CONTEXT_BASELINE = nil
++world(function(node, recipe_node)
++    local start = node("start", "", "AND")
++    local home = node("room", "planet: home", "OR", { start })
++    node("item", "test-pack", "OR", { home })
++    local b = node("room", ROOM_B, "OR", { node("technology", "find-b", "AND") })
++    local c = node("room", ROOM_C, "OR", { node("technology", "find-c", "AND") })
++    node("item", "test-foreign-pack", "OR", { c })
++    local input = node("item", "test-global-input", "OR", { home, b })
++    local product = recipe_node("test-global-escape", { input })
++    node("room-launch", "", "AND", { product, b }, {
++        rocket_goal = "launch",
++        keep_planetary_isolatability = true,
++    })
++end)
++recipe_with_tech("test-global-escape", "test-foreign-pack")
++discovery("find-b", "test-b", "test-pack")
++discovery("find-c", "test-c", "test-pack")
++for iteration = 1, 2 do
++    randomizations.rebuild_tech_tree()
++    assert(#REBUILD_CHECK_FAILURES == 0)
++    local primary_tech = data.raw.technology[rebuild_unlocks.rebuilt_name("test-global-escape")]
++    assert(primary_tech ~= nil and primary_tech.unit ~= nil, "the global paid path remains available to the starting world")
++    local granted = false
++    for _, effect in pairs(data.raw.technology["find-b"].effects) do
++        granted = granted or effect.recipe == "test-global-escape"
++    end
++    assert(granted, "the discovered planet gets its free escape grant too")
++end
++print("ok - a global escape grant preserves the starting world's paid path across repeated rebuilds")
++
+diff --git a/tests/unit/randomizations/rebuild/test-rebuild-requirements.lua b/tests/unit/randomizations/rebuild/test-rebuild-requirements.lua
+new file mode 100644
+--- /dev/null
++++ b/tests/unit/randomizations/rebuild/test-rebuild-requirements.lua
+@@ -0,0 +1,65 @@
++-- Rebuild repair follows the same protection policy as final validation.
++package.loaded["src/config/constants"] = { keep_isolatability = false }
++package.loaded["src/logic/init"] = { contexts = {}, type_info = {} }
++package.loaded["src/logic/builders/bootstrap"] = { justifications = function() return {} end }
++package.loaded["src/prototypes/surfaces/surface-sets"] = { family_of = function(room) return room end }
++local ctx = require("src/logic/contexts/contexts")
++local fx = require("tests/unit/logic/contexts/contexts-for-tests")
++package.loaded["src/lib/sort/context-sort"] = {
++    ISOLATABILITY = ctx.ISOLATABILITY,
++    has_ability = ctx.has_ability,
++    without_ability = ctx.without_ability,
++    mask_covers = ctx.mask_covers,
++    context_mask = ctx.mask,
++    context_room = ctx.room,
++    context_home = ctx.home_of,
++    context_without_home = ctx.without_home,
++    context_key = ctx.complex,
++    simple_context = ctx.simple,
++    pebble_order = function(a, b) return a.node_key < b.node_key end,
++}
++local rebuild_check = require("src/randomizations/rebuild/rebuild-check")
++local gutils = require("src/lib/graph/graph-utils")
++local room = "planet: test-owner"
++local isolated = fx.C(room .. " | 11")
++local automatic = fx.C(room .. " | 01")
++local reachable = fx.C(room .. " | 00")
++local graph = { nodes = {} }
++local before = { node_to_context_inds = {} }
++local function add(kind, name, extra)
++    local node = { type = kind, name = name }
++    for field, value in pairs(extra or {}) do node[field] = value end
++    local key = gutils.key(node)
++    graph.nodes[key] = node
++    before.node_to_context_inds[key] = { [isolated] = 1 }
++    return key
++end
++data = { raw = { recipe = {} } }
++local optional = add("recipe", "test-optional")
++data.raw.recipe["test-optional"] = {}
++local locked = add("recipe", "test-locked")
++data.raw.recipe["test-locked"] = { surface_conditions = { {} } }
++local escape = add("launch-goal", "test-escape", { keep_planetary_isolatability = true })
++local mechanic = add("test-mechanic", "test-protected", { keep_isolatability = true })
++local science = add("item", "test-science", { science_rooms = { [room] = true } })
++local outside = add("item", "test-foreign-science", { science_rooms = {} })
++local tech = add("technology", "test-replaced")
++local required = rebuild_check.requirements(graph, before)
++assert(required[optional][automatic] and not required[optional][isolated])
++for _, key in pairs({ locked, escape, mechanic, science }) do
++    assert(required[key][isolated], key .. " must keep isolatability")
++end
++assert(next(required[outside]) == nil and required[tech] == nil)
++local after = { node_to_context_inds = {} }
++for key, contexts in pairs(required) do after.node_to_context_inds[key] = contexts end
++assert(#rebuild_check.lost(before, graph, after, required) == 0)
++after.node_to_context_inds[optional] = { [reachable] = 1 }
++assert(#rebuild_check.lost(before, graph, after, required) == 1, "automation remains required")
++after.node_to_context_inds[optional] = { [automatic] = 1 }
++after.node_to_context_inds[escape] = { [automatic] = 1 }
++assert(#rebuild_check.lost(before, graph, after, required) == 1, "rocket isolatability remains required")
++after.node_to_context_inds[escape] = { [isolated] = 1 }
++graph.nodes[locked] = nil
++after.node_to_context_inds[locked] = nil
++assert(#rebuild_check.lost(before, graph, after, required) == 1, "deleting a recipe node doesn't conceal its loss")
++print("ok - optional isolation doesn't erase prerequisites, while protected science, planet and escape contexts remain required")
+diff --git a/tests/unit/randomizations/rebuild/test-rebuild-starting-recipes.lua b/tests/unit/randomizations/rebuild/test-rebuild-starting-recipes.lua
+--- a/tests/unit/randomizations/rebuild/test-rebuild-starting-recipes.lua
++++ b/tests/unit/randomizations/rebuild/test-rebuild-starting-recipes.lua
+@@ -386,7 +386,7 @@
+ print("ok - a second rebuild keeps them with the discovery")
+ 
+ -- The discovery unlocks two recipes before the rebuild, like vanilla Fulgora's lightning rod: a rod both rooms make, which room B's electricity needs, and an extra nothing there needs
+--- The rod stays with the discovery, without a tech of its own copying the discovery's research; the extra gets its own tech as before
++-- Both discovery grants stay free, including the extra not needed for electricity.
+ -- Room C, which test-cdiscover discovers, and room B both make a cable from an input only they have, which room B's electricity needs; the cable's tech needs room C's discovery, so as a prerequisite it would make room B's discovery wait for room C's
+ -- (Its name puts its tech after room C's discovery in these sorts, so its first pebble is in room C)
+ -- So room B's discovery unlocks the cable, and the cable keeps its own tech too, since that one doesn't come after room B's discovery
+@@ -446,13 +446,13 @@
+     randomizations.rebuild_tech_tree()
+     local discover = data.raw.technology["test-zdiscover"]
+     assert(unlocks(discover, "test-rod") and rebuilt("test-rod") == nil, label .. ": the rod stays with the discovery, without a tech of its own")
+-    assert(not unlocks(discover, "test-extra") and rebuilt("test-extra") ~= nil, label .. ": the extra gets a tech of its own")
++    assert(unlocks(discover, "test-extra") and rebuilt("test-extra") == nil, label .. ": an existing free discovery grant must not become paid research")
+     assert(rebuilt("test-xcable") ~= nil and needs("exfret-rebuilt-test-xcable-suffix", "test-cdiscover"), label .. ": the cable's tech needs room C's discovery")
+     assert(unlocks(discover, "test-xcable"), label .. ": room B's discovery unlocks the cable")
+     assert(not needs("test-zdiscover", "test-cdiscover"), label .. ": room B's discovery doesn't wait for room C's")
+     assert_kept(before, sort(), label .. ", old unlocks")
+     local summary = logged_line("Tech tree rebuild: planets' starting recipes: ")
+-    assert(summary ~= nil and string.find(summary, "1 recipes unlocked by the discovery instead of a tech of their own, 1 unlocked by the discovery and still by their own tech", 1, true) ~= nil, label .. ": the rebuild says what it did: " .. tostring(summary))
++    assert(summary ~= nil and string.find(summary, "0 recipes unlocked by the discovery instead of a tech of their own, 1 unlocked by the discovery and still by their own tech", 1, true) ~= nil, label .. ": existing free grants aren't counted as newly folded research: " .. tostring(summary))
+ end
+ reductions.enabled = true
+ print("ok - a starting recipe the discovery already unlocked stays with it")
+diff --git a/tests/unit/randomizations/rebuild/test-rebuild-unlocks.lua b/tests/unit/randomizations/rebuild/test-rebuild-unlocks.lua
+--- a/tests/unit/randomizations/rebuild/test-rebuild-unlocks.lua
++++ b/tests/unit/randomizations/rebuild/test-rebuild-unlocks.lua
+@@ -133,6 +133,17 @@
+ assert(next(copies_again) == nil and technologies[copy_a].hidden ~= true)
+ print("ok - a numbered unlock kept again stays as it is")
+ 
++-- Deduplication can leave a gap in the numbered names; it mustn't turn a surviving path into a new copy on the next rebuild.
++local gap_name = rebuild_unlocks.numbered_name("test-recipe-a", 4)
++technologies[gap_name] = table.deepcopy(technologies[copy_a])
++technologies[gap_name].name = gap_name
++technologies[copy_a] = nil
++local gap_copies = rebuild_unlocks.split(technologies, {
++    [gap_name] = { ["test-recipe-a"] = true },
++}, {}, describe)
++assert(next(gap_copies) == nil and technologies[gap_name].hidden ~= true)
++print("ok - a numbered path after a deduplication gap stays unchanged")
++
+ -- An original with other effects stays, next to its copy
+ technologies = {
+     ["test-discoverer"] = {
+diff --git a/tests/unit/randomizations/unified/skeleton/test-check.lua b/tests/unit/randomizations/unified/skeleton/test-check.lua
+--- a/tests/unit/randomizations/unified/skeleton/test-check.lua
++++ b/tests/unit/randomizations/unified/skeleton/test-check.lua
+@@ -69,6 +69,26 @@
+     num_passed = num_passed + 1
+     print("ok - " .. name)
+ end
++
++test("a rebuild placement failure fails the final check without retrying unified", function()
++    local graph = {
++        nodes = {},
++        edges = {},
++        sources = {},
++    }
++    local sorted = { node_to_context_inds = {} }
++    config.tech_tree_rebuild = true
++    REBUILD_CHECK_FAILURES = { "test-recipe: missing discovery branch" }
++    local attempt = check.run(graph, sorted, sorted, "UNIFIEDCHECK")
++    assert(attempt.ok and attempt.rebuild_failures == 0)
++    local final = check.run(graph, sorted, sorted, "MECHCHECK")
++    assert(not final.ok and final.rebuild_failures == 1)
++    assert(not check.run(graph, sorted, sorted).ok)
++    REBUILD_CHECK_FAILURES = {}
++    assert(check.run(graph, sorted, sorted).ok)
++    REBUILD_CHECK_FAILURES = nil
++    config.tech_tree_rebuild = nil
++end)
+ 
+ local function isolation_fixture(kind, protected, science_rooms)
+     local graph = {

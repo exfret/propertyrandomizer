@@ -1,0 +1,22 @@
+Root causes found
+
+Confirmed: unnecessary graph state for pool bookkeeping.
+The old spoof_kept_spots function creates one recipe-ingredient-kept-spot destination per kept use solely to make the generic claiming machinery contribute ingredient-pool entries. Those destinations have no gameplay dependents. Claiming additionally creates a base and head per claimed use. In the sampled run, 363 selected reachable uses had only 32 distinct inputs; the parked implementation shared 32 terminal bases and preserved each use's pool multiplicity. Source: src/randomizations/unified/handlers/recipe-ingredients.lua, src/lib/graph/graph-utils.lua, and measurements.json.
+
+Confirmed: candidate provenance was coupled to physical heads.
+Both the ordinary ingredient chooser and prerequisite-repair chooser followed base.old_head to find a donor recipe or recognize a spoof candidate. Removing the destination/head nodes therefore required an explicit pool-only candidate descriptor and an amount-selection path that does not dereference an old head. The parked patch updates both callers. Sources: recipe-ingredients.lua and handler-helpers/prerequisite-ingredients.lua; six new helper regressions and the repair regression passed.
+
+Confirmed: the footprint probe confused two graph stages.
+The probe originally classified any graph with node_to_orands as expanded-matching. first-pass.execute first sorts the OR-expanded spoofed_graph; this graph precedes the full base/head subdivision and item identity split. A separate split-matching measurement must identify the graph with traveler identities. The old counts remain valid for the earlier stage. Sources: dev/experiments/node-footprint-probe.lua and src/randomizations/unified/first-pass.lua.
+
+Confirmed: shared test-cache cleanup lost evidence.
+Different chats use the same run-tests cache. New runs removed completed probe directories before all totals were copied out. The parked runner assigns its own cache directory and preserves snapshots; a temporary monitor also retained the in-progress changed split-sort log. Source: dev/run-tests.py cache cleanup and the observed disappearance of run directories.
+
+Located, but NOT established to its exact root cause: final rebuild correctness failures.
+Both sampled runs passed UNIFIEDCHECK with zero losses before rebuilding. The failures were reported after the tech-tree rebuild. However, the source snapshots also contain independent changes to escape-recipe classification and discovery grants in rebuild/init.lua and rebuild/starting-recipes.lua. The two final outcomes are not an isolated comparison of the pool change. It is not established that the pool change caused the failures, nor that it is safe through the complete pipeline. The diagnostic with rebuilding disabled was stopped before completion. Do not treat the parked patch as fully validated.
+
+Measurements actually captured before stop:
+The initial logic graph was unchanged: 9,946 nodes, 29,152 edges, 139,496 stored pebbles and 241,243 represented contexts. The OR-expanded first-pass baseline changed from 29,299 to 28,936 nodes and from 373,528 to 366,697 stored pebbles (6,831 fewer, about 1.83%). Represented contexts changed from 633,216 to 616,493. The changed pool log reported 363 selected reachable uses sharing 32 bases. These are earlier-stage measurements; the complete paired split-sort comparison was unfinished.
+
+Patch scope:
+kept-ingredient-pool.patch contains this attempt's implementation, tests, probe changes, documentation edits and collected measurement JSON. It is relative to the working tree at the start of this attempt, not clean Git HEAD. The earlier entity-build-item reduction and all unrelated edits remain live. manifest.json lists every restored/removed file.

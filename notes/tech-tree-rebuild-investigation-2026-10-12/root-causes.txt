@@ -1,0 +1,183 @@
+ROOT CAUSES FOUND — TECH TREE REBUILD
+Recorded 2026-10-12. Investigation stopped at the user's request.
+
+Status and scope
+----------------
+The archived patch is unfinished and is not a verified solution. Focused regressions
+and two small native configurations passed at intermediate stages, but no full
+current-settings run established that the latest implementation was correct.
+All uncommitted implementation/test changes belonging to this investigation have
+been removed from the live tree. Other sessions' changes have been preserved.
+
+The findings below concern the randomizer's code and observed test outputs. The
+issue list records the user's intended behavior; those requirements must not be
+confused with assumptions about what the game should do.
+
+Confirmed code-level causes
+---------------------------
+
+1. Declared discovery ancestry was erased in several stages.
+   unified/execute.lua cleared technology prerequisites even when the research
+   prerequisite handler was not the operation being randomized. The tech-prereqs
+   handler's reflect step cleared them again. The legacy technology insnipping
+   pass could rewrite them after unified and before the final rebuild.
+   Consequently, a copied technology's declared planet association could disappear
+   before placement. Preserving it only in the final rebuild was incomplete.
+   Evidence: src/randomizations/unified/execute.lua (REMOVE_TECH_PREREQS),
+   src/randomizations/unified/handlers/tech-prereqs.lua (reflect), and
+   src/legacy/randomizations/technology.lua (technology_tree_insnipping).
+
+2. One selected witness was used where all planet branches were required.
+   Rebuild selected a primary research/crafting witness and treated its predecessor
+   chain as placement. This did not independently enumerate every surface accepted
+   by a merged recipe. The covers() test required prospective prerequisites to
+   preserve the original contexts; it could reject a discovery gate because the
+   recipe was previously reachable before that gate. Context repair could also
+   remove a gate to regain those contexts.
+   This explains the missing per-planet placement mechanism behind issues 1 and 3.
+   Evidence: src/randomizations/rebuild/init.lua, source selection, covers(),
+   recipe_to_prev and rebuild_check.run; archived planet placement regressions.
+
+3. Crafting witnesses included the old unlock's research dependencies.
+   Walking a recipe's crafting witness could walk through its own previous unlock
+   technology and bring that technology's research recipes into the rebuilt
+   crafting prerequisites. Actual crafting requirements and selected research
+   requirements were therefore mixed. This is a demonstrated mechanism for unrelated
+   prerequisites and inflated fan-out; it does not prove every edge in screenshot 3
+   is wrong.
+   Another mapping problem was choosing a recipe's primary unlock even when the
+   ingredient witness used an alternate unlock in a different context.
+   Evidence: src/logic/builders/witness-recipes.lua; archived test-witness-recipes.lua
+   regression for full and contracted unlock graphs; archived per-room unlock selection.
+   The complete final dependency explanation for the pictured drill was not verified
+   after all subsequent changes.
+
+4. Retention/splitting did not prove that final unlocks were distinct.
+   Alternate paths were retained according to earlier context contributions, then
+   their research and prerequisites were rewritten. There was no final comparison
+   proving that the emitted unlocks still added distinct paths after repair.
+   The numbered-name recognizer also stopped at the first missing number, so a
+   surviving path after a numbering gap could be copied again on a later rebuild.
+   Evidence: src/randomizations/rebuild/rebuild-unlocks.lua (retained, split and
+   is_numbered); archived duplicate-path and numbering-gap tests.
+
+5. Initially enabled surface-specific recipes were outside the rebuild's scope.
+   gets_tech() required recipe.enabled == false and an existing unit/trigger source.
+   A surface-restricted recipe enabled initially was not converted into a discovery
+   grant. This directly leaves the stone-brick class of issue unchecked.
+   Evidence: src/randomizations/rebuild/init.lua, gets_tech() and technology creation;
+   archived gate_free() tests.
+
+6. Existing free discovery effects and replacement unlock effects could be mishandled.
+   Recipe effects already granted by discovery could be processed as separate
+   paid research by copying the discovery's unit. Retained-path splitting could
+   empty the primary technology's recipe effects before new planet branches copied
+   it. Four lava recipes were observed with missing replacement unlock effects in
+   the large-run investigation.
+   The general effect-stripping step could also remove an old recipe unlock when
+   no crafting witness existed to create its replacement.
+   Evidence: init.lua, retained_unlocks/split, effect filtering and recipe_to_prev;
+   archived free-grant, empty-template and replacement-effect tests; the priced
+   saved-settings run recorded 17 final rebuild failures.
+
+7. Copied-item research inherited early source costs without tier promotion.
+   Copying the original unit retained its early science ingredient list. Planet
+   association or a discovery prerequisite did not itself alter those ingredients.
+   This is a concrete cause of later copied-item technologies retaining red/green
+   costs. It does not establish the desired global percentage distribution.
+   Evidence: init.lua, recipe_to_unit and per-recipe unit copying; archived
+   research-branches.lua pricing and missing-science checks.
+
+8. Rebuild preservation and final-check obligations did not agree.
+   The rebuild repair loop tried to preserve all ordinary isolatable contexts.
+   The final protection policy allows some optional isolation to be lost while
+   retaining required reachability and protected contexts. Repair could therefore
+   strip a legitimate research/discovery prerequisite to recover an optional
+   context. Aligning obligations requires retaining protected science, locked
+   recipe and escape contexts, not merely relaxing all isolation checks.
+   Evidence: rebuild-check.lua (lost/run) versus unified/skeleton/protection.lua;
+   archived test-rebuild-requirements.lua. Large-run protected losses remained
+   unresolved, so the proposed alignment was not an end-to-end proof.
+
+9. Escape classification was entangled with research feasibility.
+   An escape route missing from the old costed graph could not identify the very
+   recipes whose paid research had to be folded into discovery to enable that route.
+   A focused regression reproduced this with foreign science blocking the route.
+   The investigation also found that global recipes needed for a planet's escape
+   could need a discovery grant while preserving their original paid global path.
+   Evidence: archived physical_graph(), grant_global_escape() and escape regressions.
+   The replacement classification added substantial work and was not validated on
+   the final full run.
+
+Failures introduced during this investigation
+--------------------------------------------
+
+10. Pricing the live technologies without pricing the retry snapshot was wrong.
+    The first upfront pricing change modified data.raw but left the lasting original
+    snapshot unpriced. A unified retry restored early research costs. The fresh run's
+    later attempt again contained copied drill research consuming only red science.
+    The patch subsequently priced both live and original snapshots; this was my
+    ordering mistake, not evidence that a first rebuild should be restored.
+    Evidence: /private/tmp/rebuild-input-priced.lua and
+    /private/tmp/rebuild-output-priced.lua; archived research_branches.prepare().
+
+11. Moving prices only at final placement invalidated the earlier plan.
+    Unified and planetary preservation had already modeled the old inputs. Raising
+    science costs later changed feasibility after those plans. Pricing after
+    planetary goal capture also left it promising isolation based on old costs;
+    four power-armor goals repeatedly failed during the corrected-price trial.
+    Moving pricing earlier was attempted but the complete current-settings outcome
+    was not verified. The old-goal mismatch was diagnosed; not every later loss was
+    conclusively attributed to it.
+
+12. New grant simulation initially treated alternative unlocks as cumulative inputs.
+    Adding a discovery edge directly to a contracted AND recipe made the shadow
+    graph require both unlock technologies. The patch was changed to expand the
+    unlock node before adding the alternative. Full and contracted regression cases
+    passed afterward. This was another error in my new implementation.
+    Evidence: archived starting_recipes.grant() and test-rebuild-placement.lua.
+
+Failure reported after removing the first rebuild
+------------------------------------------------
+notes/wip.txt points to notes/logs/2026-10-12-rebuild-speedups/about.txt.
+That report, lines 47-52, distinguishes two results:
+- HEAD with two rebuilds: MECHCHECK failed with 2 lost contexts and 4 missing promises.
+- The single final rebuild with the speedups: MECHCHECK passed, taking about 8m05s.
+Both runner invocations were nevertheless marked failed because a REBUILDCHECK
+verdict was missing. The tested HEAD snapshots did not contain this investigation's
+uncommitted verdict instrumentation, while the live runner required it.
+
+Thus that particular reported failure was a runner/source instrumentation mismatch,
+not demonstrated reachability damage caused by removing the first rebuild. There
+may be other failures; the notes do not establish that all post-removal runs succeed.
+The archived runner-verdict requirement is removed with this patch rollback.
+
+Regression and validation limits
+--------------------------------
+Earlier checks tested context/reachability preservation but did not enforce the
+user's final-tree placement, duplicate-path and cost-tier rules. Regression coverage
+was inadequate for the reported issues. The new focused tests demonstrated specific
+mechanisms, but passing those tests was not enough to declare the rebuild fixed.
+
+Recorded intermediate results:
+- /private/tmp/rebuild-all-focused-final.txt: 24 unit files passed in 118 seconds.
+- /private/tmp/rebuild-small-final-output.txt: two small native configurations passed.
+- /private/tmp/rebuild-priced-full-output.txt: saved-settings@0 failed with 17 rebuild
+  diagnostics despite zero unreachable recipes or protected-context losses in MECHCHECK.
+- /private/tmp/rebuild-persistent-create.log: the subsequent correctly priced snapshot
+  trial had extensive rebuild diagnostics and real protected-context losses.
+- The latest native run and replay were stopped on request; neither established a
+  complete pass for the final archived changes.
+
+Remaining uncertainty includes the full drill prerequisite trace, all excessive
+fan-out edges, the intended overall tier distribution, and the causes of every
+protected loss in the correctly priced large run. No claim of a completed fix is made.
+
+Patch and rollback
+------------------
+investigation.patch contains only this investigation's uncommitted implementation
+and tests across 26 files, including seven new files. Mixed files were rolled back
+selectively; concurrent profiler, combat, biome, module and other changes remain.
+The patch excludes this report and issue-list.txt. A forward git apply --check passed
+against the rolled-back live tree. The pipeline still has only its final rebuild;
+the first rebuild was not restored. Do not apply this unfinished patch as a fix.

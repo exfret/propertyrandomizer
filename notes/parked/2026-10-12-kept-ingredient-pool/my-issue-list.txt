@@ -1,0 +1,15 @@
+My issue list
+
+1. Reduce recipe-ingredient-kept-spot graph overhead while preserving the pool frequency of every selected kept ingredient use. Repeated uses should not require repeated destination/head/base chains just to populate the pool.
+
+2. Preserve fixed recipe inputs, source availability, alternative acquisition routes, fluid-temperature provenance, selection/exclusions, explicit blacklists, and the pool's two multiplicity modes. Verify ordinary selection and prerequisite-repair selection together.
+
+3. Measure the actual split matching graph in a 2-dupe sort. The older probe's expanded-matching label described an OR-expanded first-pass baseline before full base/head subdivision. Do not present that number as the complete matching footprint or claim a load-time improvement from it.
+
+4. Investigate the full preview's post-rebuild correctness failures. The baseline passed UNIFIEDCHECK but ended with two lost contexts and two missing promised pebbles. The changed run also passed UNIFIEDCHECK, then ended with 243 unreachable recipes, 3,056 lost contexts, 6,068 missing promises and 39,411 rebuild-check failures. These are failed full-game checks, not successful seed validations.
+
+5. Keep comparisons reproducible despite concurrent work. Separate edits to rebuild/init.lua and rebuild/starting-recipes.lua landed between the before/after source snapshots. Other harness runs deleted shared-cache logs, including a completed split-sort measurement before its totals were preserved.
+
+6. Park this attempt, preserve a reapplicable patch and the collected evidence, stop its processes, and restore the live tree without removing the earlier entity-build-item reduction or unrelated work.
+
+Status at stop: 34 targeted unit-test files passed. Six pool-source regressions and the added prerequisite-repair regression passed. The owned Lua files had zero style errors; the hardcoded-name audit listed zero unapproved tables. The latest whole-tree style check also reported 28 errors outside this attempt, including concurrently added module-effects code. The paired split-sort comparison and rebuild-disabled diagnostic were unfinished when stopped.

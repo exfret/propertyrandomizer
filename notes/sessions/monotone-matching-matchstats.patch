@@ -1,0 +1,101 @@
+--- a/src/randomizations/unified/skeleton/monotone-matching.lua
++++ b/src/randomizations/unified/skeleton/monotone-matching.lua
+@@ -795,6 +795,7 @@
+     table.sort(travs)
+     local graph = connect(table.deepcopy(params.unconnected_graph), params, assignment)
+     local sort_info = complex_sort(graph)
++    local initial_sort = sort_info
+     local exact, recipes = hard_pebbles(graph, sort_info, params)
+     log("Monotone matching: " .. #exact .. " hard pebbles kept exactly (mechanics and planet-locked recipes), " .. #recipes .. " recipes")
+ 
+@@ -954,7 +955,90 @@
+         if num_first_slots > 0 then
+             local num_resources, num_new_resources = count_new_resources(params, assignment)
+             log("Monotone matching: after form trades, " .. num_new_resources .. " of " .. num_resources .. " resource slots mine something new")
++        end
++    end
++    -- MEASURE (scratch only): how far identities moved, judged by where their positions came in the game before first pass (round 1's sort)
++    do
++        local first = {}
++        local reached = {}
++        for _, slot_key in pairs(params.slot_keys) do
++            local best
++            for _, ind in pairs(initial_sort.node_to_context_inds[slot_key] or {}) do
++                if best == nil or ind < best then
++                    best = ind
++                end
++            end
++            if best ~= nil then
++                first[slot_key] = best
++                table.insert(reached, slot_key)
++            end
++        end
++        table.sort(reached, function(a, b)
++            if first[a] ~= first[b] then
++                return first[a] < first[b]
++            end
++            return a < b
++        end)
++        local pct = {}
++        for i, slot_key in ipairs(reached) do
++            pct[slot_key] = #reached > 1 and (i - 1) / (#reached - 1) or 0
++        end
++        local function stats(filter, label)
++            local moved, unreached, shifts, sum_signed, earlier_half, later_half = 0, 0, {}, 0, 0, 0
++            local matrix = { { 0, 0, 0 }, { 0, 0, 0 }, { 0, 0, 0 } }
++            for slot_key, trav_key in pairs(assignment) do
++                local old_slot = params.unconnected_graph.nodes[trav_key].old_slot
++                if old_slot ~= slot_key and filter(slot_key, trav_key) then
++                    moved = moved + 1
++                    local from, to = pct[old_slot], pct[slot_key]
++                    if from == nil or to == nil then
++                        unreached = unreached + 1
++                    else
++                        local shift = to - from
++                        table.insert(shifts, math.abs(shift))
++                        sum_signed = sum_signed + shift
++                        local ft = math.min(3, math.floor(from * 3) + 1)
++                        local tt = math.min(3, math.floor(to * 3) + 1)
++                        matrix[ft][tt] = matrix[ft][tt] + 1
++                        if shift <= -0.5 then
++                            earlier_half = earlier_half + 1
++                        elseif shift >= 0.5 then
++                            later_half = later_half + 1
++                        end
++                    end
++                end
++            end
++            table.sort(shifts)
++            local function q(p)
++                if #shifts == 0 then
++                    return 0
++                end
++                return shifts[math.max(1, math.ceil(p * #shifts))]
++            end
++            local mean = 0
++            for _, s in ipairs(shifts) do
++                mean = mean + s
++            end
++            local n = math.max(1, #shifts)
++            local function row(t)
++                return matrix[t][1] .. "/" .. matrix[t][2] .. "/" .. matrix[t][3]
++            end
++            log(string.format("MATCHSTATS %s: moved %d unreached_end %d abs_mean %.3f abs_median %.3f abs_p90 %.3f signed_mean %.3f earlier_half %d later_half %d early_to %s mid_to %s late_to %s", label, moved, unreached, mean / n, q(0.5), q(0.9), sum_signed / n, earlier_half, later_half, row(1), row(2), row(3)))
+         end
++        log("MATCHSTATS positions " .. #params.slot_keys .. " reached " .. #reached)
++        stats(function() return true end, "all")
++        if params.is_interesting ~= nil then
++            stats(function(slot_key, trav_key) return params.is_interesting(trav_key) end, "interesting")
++        end
++        local types = {}
++        for _, slot_key in pairs(params.slot_keys) do
++            types[params.unconnected_graph.nodes[slot_key].type] = true
++        end
++        for node_type, _ in pairs(types) do
++            stats(function(slot_key, trav_key) return params.unconnected_graph.nodes[slot_key].type == node_type end, "type_" .. node_type)
++        end
++        local num_resources, num_new_resources = count_new_resources(params, assignment)
++        log("MATCHSTATS resources " .. num_new_resources .. " of " .. num_resources .. " mine something new")
+     end
+     return assignment
+ end

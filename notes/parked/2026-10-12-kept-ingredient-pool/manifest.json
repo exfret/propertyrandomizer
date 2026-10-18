@@ -1,0 +1,58 @@
+{
+  "scope": "Only the kept-ingredient-pool attempt; earlier entity-build-item work and unrelated edits are preserved.",
+  "baseline_snapshot": "/private/var/folders/g1/mv1c5tvx42v1974c7d004hf40000gn/T/node-footprint-fqkanlx2/source",
+  "files": [
+    {
+      "path": "src/randomizations/unified/execute.lua",
+      "operation": "modify"
+    },
+    {
+      "path": "src/randomizations/unified/handlers/default.lua",
+      "operation": "modify"
+    },
+    {
+      "path": "src/randomizations/unified/handlers/recipe-ingredients.lua",
+      "operation": "modify"
+    },
+    {
+      "path": "src/randomizations/unified/handler-helpers/prerequisite-ingredients.lua",
+      "operation": "modify"
+    },
+    {
+      "path": "src/randomizations/unified/handlers.md",
+      "operation": "modify"
+    },
+    {
+      "path": "tests/unit/randomizations/unified/handler-helpers/test-prerequisite-ingredients.lua",
+      "operation": "modify"
+    },
+    {
+      "path": "dev/experiments/node-footprint-probe.lua",
+      "operation": "modify"
+    },
+    {
+      "path": "dev/experiments/run-node-footprint-probe.py",
+      "operation": "modify"
+    },
+    {
+      "path": "notes/wip.txt",
+      "operation": "modify"
+    },
+    {
+      "path": "docs/experiments/entity-build-item-results.json",
+      "operation": "modify"
+    },
+    {
+      "path": "src/randomizations/unified/handler-helpers/ingredient-pool.lua",
+      "operation": "add"
+    },
+    {
+      "path": "tests/unit/randomizations/unified/handler-helpers/test-ingredient-pool.lua",
+      "operation": "add"
+    },
+    {
+      "path": "docs/experiments/kept-ingredient-pool-results.json",
+      "operation": "add"
+    }
+  ]
+}
