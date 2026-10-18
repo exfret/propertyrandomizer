@@ -60,6 +60,9 @@ data:extend({
         name = "propertyrandomizer-dupes",
         default_value = false,
         order = "b-z[dupes]",
+        -- Hidden and off until the duplicates are ready (user, 2026-10-17)
+        hidden = true,
+        forced_value = false,
     },
     {
         setting_type = "startup",
@@ -70,6 +73,8 @@ data:extend({
         minimum_value = 1,
         maximum_value = 8,
         order = "b-za[dupe-count]",
+        -- Hidden with the duplicates
+        hidden = true,
     },
     {
         setting_type = "startup",
@@ -127,7 +132,8 @@ data:extend({
         setting_type = "startup",
         type = "bool-setting",
         name = "propertyrandomizer-unified-preview",
-        -- The new unified version for players to try: the unified randomizations still in development, entity randomization, planetary changes other than lightning and freezing, and the tech tree rebuild (src/config/init.lua)
+        -- The new unified version for players to try: the unified randomizations still in development, independent deposits, military rebalance, the tech tree rebuild, ocean swaps and the planetary fix pass (src/config/init.lua, user 2026-10-17)
+        -- Entity randomization, biters, spoiling and lightning moves are options next to it, which it doesn't turn on
         default_value = false,
         order = "d-a[unified-preview]",
     },
@@ -222,6 +228,8 @@ data:extend({
         },
         default_value = "normal",
         order = "e-ab[military-difficulty]",
+        -- Hidden while military difficulty is being tweaked (user, 2026-10-17)
+        hidden = true,
     },
     {
         setting_type = "startup",
@@ -231,6 +239,8 @@ data:extend({
         minimum_value = 1,
         maximum_value = 120,
         order = "e-ac[military-clear-time]",
+        -- Hidden while military difficulty is being tweaked (user, 2026-10-17)
+        hidden = true,
     },
     {
         setting_type = "startup",
@@ -263,9 +273,12 @@ data:extend({
         setting_type = "startup",
         type = "bool-setting",
         name = "propertyrandomizer-independent-deposits",
-        -- Visible while it's worked on, and off by default, since the checkout is the user's playable mod; only takes effect with the unified randomizations in development (config.deposit_copies)
+        -- Off by default, since the checkout is the user's playable mod; only takes effect with the unified randomizations in development (config.deposit_copies)
         default_value = false,
         order = "e-ca[independent-deposits]",
+        -- Hidden for now, in the unified preview (user, 2026-10-17)
+        hidden = true,
+        forced_value = false,
     },
     {
         setting_type = "startup",
@@ -334,6 +347,7 @@ data:extend({
         setting_type = "startup",
         type = "bool-setting",
         name = "propertyrandomizer-unified-entity",
+        -- An option next to the unified preview, which doesn't turn it on (user, 2026-10-17)
         default_value = false,
         order = "e-k[entity]",
     },
@@ -341,6 +355,7 @@ data:extend({
         setting_type = "startup",
         type = "bool-setting",
         name = "propertyrandomizer-unified-entity-biters",
+        -- An option next to the unified preview, which doesn't turn it on (user, 2026-10-17)
         default_value = false,
         order = "e-ka[entity-biters]",
     },
@@ -350,6 +365,9 @@ data:extend({
         name = "propertyrandomizer-military-rebalance",
         default_value = true,
         order = "e-kb[military-rebalance]",
+        -- Hidden for now and forced on: in the unified preview, and on whenever biters are randomized without it (user, 2026-10-17)
+        hidden = true,
+        forced_value = true,
     },
     {
         setting_type = "startup",
@@ -370,6 +388,9 @@ data:extend({
         name = "propertyrandomizer-tech-tree-rebuild",
         default_value = false,
         order = "f-b[rebuild]",
+        -- Hidden for now, in the unified preview (user, 2026-10-17)
+        hidden = true,
+        forced_value = false,
     },
     {
         setting_type = "startup",
@@ -377,6 +398,9 @@ data:extend({
         name = "propertyrandomizer-planetary-oceans",
         default_value = false,
         order = "f-c[planetary-oceans]",
+        -- Hidden for now, in the unified preview (user, 2026-10-17)
+        hidden = true,
+        forced_value = false,
     },
     {
         setting_type = "startup",
@@ -384,6 +408,9 @@ data:extend({
         name = "propertyrandomizer-planetary-biomes",
         default_value = false,
         order = "f-ca[planetary-biomes]",
+        -- Hidden and off for now, and not in the unified preview (user, 2026-10-17)
+        hidden = true,
+        forced_value = false,
     },
     {
         setting_type = "startup",
@@ -391,6 +418,9 @@ data:extend({
         name = "propertyrandomizer-planetary-biome-placement",
         default_value = false,
         order = "f-cb[planetary-biome-placement]",
+        -- Hidden and off for now, and not in the unified preview (user, 2026-10-17)
+        hidden = true,
+        forced_value = false,
     },
     {
         setting_type = "startup",
@@ -398,11 +428,15 @@ data:extend({
         name = "propertyrandomizer-planetary-resources",
         default_value = false,
         order = "f-d[planetary-resources]",
+        -- Hidden and off for now, and not in the unified preview (user, 2026-10-17)
+        hidden = true,
+        forced_value = false,
     },
     {
         setting_type = "startup",
         type = "bool-setting",
         name = "propertyrandomizer-planetary-lightning",
+        -- An option next to the unified preview, which doesn't turn it on (user, 2026-10-17)
         default_value = false,
         order = "f-e[planetary-lightning]",
     },
@@ -412,6 +446,9 @@ data:extend({
         name = "propertyrandomizer-planetary-freezing",
         default_value = false,
         order = "f-f[planetary-freezing]",
+        -- Hidden and off for now, and not in the unified preview (user, 2026-10-17)
+        hidden = true,
+        forced_value = false,
     },
     {
         setting_type = "startup",
@@ -419,6 +456,9 @@ data:extend({
         name = "propertyrandomizer-planetary-locks",
         default_value = false,
         order = "f-g[planetary-locks]",
+        -- Hidden and off for now, and not in the unified preview (user, 2026-10-17)
+        hidden = true,
+        forced_value = false,
     },
     {
         setting_type = "startup",
@@ -427,6 +467,9 @@ data:extend({
         -- Work in progress (notes/wip.txt), off by default: the checkout is the user's playable mod
         default_value = false,
         order = "f-ga[planetary-rewards]",
+        -- Hidden and off for now, and not in the unified preview (user, 2026-10-17)
+        hidden = true,
+        forced_value = false,
     },
     {
         -- Work in progress, off by default: each planet's science moves into the special machine the permutation brought there (src/randomizations/planetary/rewards.lua, science_needs and rehome_plan)
@@ -453,6 +496,9 @@ data:extend({
         name = "propertyrandomizer-planetary-connections",
         default_value = false,
         order = "f-gb[planetary-connections]",
+        -- Hidden and off for now, and not in the unified preview (user, 2026-10-17)
+        hidden = true,
+        forced_value = false,
     },
     {
         -- Work in progress (src/randomizations/planetary/enemies.lua, notes/wip.txt), off by default: the checkout is the user's playable mod
@@ -461,6 +507,9 @@ data:extend({
         name = "propertyrandomizer-planetary-enemies",
         default_value = false,
         order = "f-gd[planetary-enemies]",
+        -- Hidden and off for now, and not in the unified preview (user, 2026-10-17)
+        hidden = true,
+        forced_value = false,
     },
     {
         -- Work in progress (src/randomizations/planetary/fix-pass.lua): choose prerequisites for failures left after the specialized planetary repairs.
@@ -469,6 +518,9 @@ data:extend({
         name = "propertyrandomizer-planetary-fix-pass",
         default_value = false,
         order = "f-i[planetary-fix-pass]",
+        -- Hidden for now, in the unified preview (user, 2026-10-17)
+        hidden = true,
+        forced_value = false,
     },
     {
         setting_type = "startup",

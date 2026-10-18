@@ -78,8 +78,9 @@ config.misc.colors = settings.startup["propertyrandomizer-colors"].value
 -- The Fleishman algorithm is deprecated (it has no bounds), so the numerical-algorithm setting is hidden and ignored
 config.numerical_algorithm = "exfret-random-walk"
 config.technology_delinearization = settings.startup["propertyrandomizer-unified-technology-delinearization"].value
--- The unified preview turns on the new unified version: entity randomization with biters, the planetary changes other than lightning and freezing, the tech tree rebuild, and the unified randomizations still in development (config.dev_unified below)
--- Their own settings are hidden for now (tests still set them one at a time), and so are lightning's and freezing's, which are off
+-- The unified preview turns on the new unified version (user, 2026-10-17): the unified randomizations still in development (config.dev_unified below), independent deposits, military rebalance, the tech tree rebuild, ocean swaps and the planetary fix pass
+-- Their own settings are hidden and forced off for now (tests still set them one at a time; military rebalance's is forced on), and so are the other planetary changes', which are off
+-- Entity randomization, biters, spoiling and lightning moves are options next to it, which it doesn't turn on
 config.unified_preview = features.unified_preview
 config.tech_tree_rebuild = config.unified_preview or settings.startup["propertyrandomizer-tech-tree-rebuild"].value
 -- It isn't made to work with the old graph randomizations (config.graph), so it turns off the ones that are on, and the randomizer panel says which
@@ -102,17 +103,19 @@ if config.unified_preview then
         table.insert(randomization_info.warnings, {"propertyrandomizer-warning.preview-incompatible", localised_text.join(turned_off_labels, ", ")})
     end
 end
--- Whether entity randomization is on, which logic needs to know before randomization (for its supply mechanics, see src/logic/builders/entity-supply.lua)
-config.entity_randomization = config.unified_preview or settings.startup["propertyrandomizer-unified-entity"].value
--- Whether entity randomization can change what unit spawners spawn (and so what biters drop or are)
-config.entity_biters = config.unified_preview or settings.startup["propertyrandomizer-unified-entity-biters"].value
+-- Whether entity randomization is on, which logic needs to know before randomization (for its supply mechanics, see src/logic/builders/entity-supply.lua): only its own setting, not the unified preview
+config.entity_randomization = settings.startup["propertyrandomizer-unified-entity"].value
+-- Whether entity randomization can change what unit spawners spawn (and so what biters drop or are): only its own setting too
+config.entity_biters = settings.startup["propertyrandomizer-unified-entity-biters"].value
 -- Whether enemies spawned away from their home planet are rebalanced: spawners keep them in their home numbers, and they take their new planet's strength (src/randomizations/unified/handler-helpers/military.lua)
-config.military_rebalance = settings.startup["propertyrandomizer-military-rebalance"].value
+-- In the unified preview; its own setting is forced on for now, so it also applies whenever biters are randomized without the preview
+config.military_rebalance = config.unified_preview or settings.startup["propertyrandomizer-military-rebalance"].value
 config.planetary_oceans = config.unified_preview or settings.startup["propertyrandomizer-planetary-oceans"].value
 -- Regional appearances run after gameplay checks unless placement uses their visible tile families.
 config.planetary_biomes = settings.startup["propertyrandomizer-planetary-biomes"].value
 config.planetary_biome_placement = settings.startup["propertyrandomizer-planetary-biome-placement"].value
-config.planetary_resources = config.unified_preview or settings.startup["propertyrandomizer-planetary-resources"].value
+-- Not part of the unified preview (user, 2026-10-17), so only its own setting turns resource swaps on
+config.planetary_resources = settings.startup["propertyrandomizer-planetary-resources"].value
 config.planetary_lightning = settings.startup["propertyrandomizer-planetary-lightning"].value
 config.planetary_freezing = settings.startup["propertyrandomizer-planetary-freezing"].value
 -- Not part of the unified preview (user, 2026-10-13: the moves were causing issues), so only its own setting turns lock moves on
@@ -143,8 +146,8 @@ config.military_difficulty = settings.startup["propertyrandomizer-military-diffi
 config.military_time_multiplier = settings.startup["propertyrandomizer-military-clear-time"].value / 20
 -- The optional planetary fix pass uses unified's prerequisite chooser after the specialized resource, lightning and freezing repairs, only for remaining failures and before first pass (src/randomizations/planetary/fix-pass.lua).
 -- It also brings the planetary check's rocket rule with delivered machines and without recipe categories as goals (src/randomizations/planetary/check.lua)
--- Only with the unified randomizations in development, whose handlers it uses
-config.planetary_fix_pass = config.dev_unified and settings.startup["propertyrandomizer-planetary-fix-pass"].value
+-- Only with the unified randomizations in development, whose handlers it uses: in the unified preview, or with its own setting
+config.planetary_fix_pass = config.dev_unified and (config.unified_preview or settings.startup["propertyrandomizer-planetary-fix-pass"].value)
 -- Whether unified item randomization moves fluids too: items and fluids trade positions, and an identity keeps its form while the position takes it (see src/randomizations/unified/item-fluid.lua)
 -- In development, so it's on with the other unified randomizations still in development (config.dev_unified); everything it touches behaves as before it while this is false
 config.item_fluids = config.dev_unified
@@ -152,8 +155,8 @@ config.item_fluids = config.dev_unified
 -- In development, so it's on with the other unified randomizations still in development (config.dev_unified), since 2026-09-30 with the user's go-ahead after the isolated runs in the plan's status section; everything it touches behaves as before it while this is false
 config.recipe_shapes = config.dev_unified
 -- Whether each planet's deposits change independently of other planets' (src/randomizations/unified/deposit-copies.lua): only with the unified randomizations in development, whose item randomization does the work
--- In development, behind its own setting, off by default, since the checkout is the user's playable mod
-config.deposit_copies = config.dev_unified and settings.startup["propertyrandomizer-independent-deposits"].value
+-- In development: in the unified preview, or with its own setting, off by default, since the checkout is the user's playable mod
+config.deposit_copies = config.dev_unified and (config.unified_preview or settings.startup["propertyrandomizer-independent-deposits"].value)
 -- Whether a recipe's per-planet versions that a unified attempt left taking and making the same things merge into one (src/randomizations/unified/recipe-merges.lua, user 2026-10-10): with the unified randomizations in development, after each of their attempts
 config.recipe_merges = config.dev_unified
 -- Whether planets get random names mixed from the vanilla planets' names (src/randomizations/planetary/planet-names.lua): with planetary randomization, the unified randomizations in development and the duplicates all on (user, 2026-09-30)

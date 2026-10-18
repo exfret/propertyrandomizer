@@ -33,7 +33,7 @@ skip dump-data-raw          # writes all of data.raw to the log
 skip tech-tree-rebuild      # unfinished: nothing reads it yet
 # The unified preview turns off the old graph randomizations, which generated configs like max are there to test, so it gets its own configs below
 skip unified-preview
-# Being worked on (visible for now only for that)
+# Being worked on, and hidden for now (user, 2026-10-17), except lightning moves, an option next to the unified preview; ocean swaps and the fix pass are in the preview, so the preview configs below test them
 skip planetary-oceans
 skip planetary-biomes
 skip planetary-biome-placement
@@ -47,17 +47,17 @@ skip planetary-rewards-only
 skip planetary-fix-pass
 skip planetary-connections
 skip planetary-enemies
-# The duplicates setting is being worked on too; its graphics (graphics/dupes/, made by dev/make-dupe-graphics.py) are generated and not in git, so it's only tested by the dupes config below
+# The duplicates setting is being worked on too, and hidden for now; its graphics (graphics/dupes/, made by dev/make-dupe-graphics.py) are generated and not in git, so it's only tested by the dupes config below
 skip dupes
 # How many duplicates (does nothing without dupes); counts past 2 need graphics/dupes/4 and up, and loads with them take much longer
 skip dupe-count
 skip unified-entity
 skip unified-entity-biters
-# Only does something with biters in entity randomization (on in the preview configs below), and it's on by default
+# Only does something with biters in entity randomization (on in preview-options below), and it's hidden and forced on for now
 skip military-rebalance
 # Visible so the user can try it (2026-09-29); the unified suite still turns it on (pinned below)
 skip unified-spoiling
-# Being worked on (visible for now only for that): only tested by its own configs below
+# Being worked on, and hidden for now: in the unified preview, so the preview configs below test it, and its own configs test it without the preview
 skip independent-deposits
 
 # requires SETTING OTHER=VALUE: SETTING does nothing unless OTHER=VALUE, so generated configs that change SETTING set OTHER too
@@ -71,14 +71,17 @@ pin dev-unified=false smoke settings
 pin dev-unified=true unified
 # Spoiling runs only with its own setting too, which is visible and so isn't among the hidden unified-* settings unified-all turns on
 pin unified-spoiling=true unified-all
-pin dev-unified=false preview preview-with-graph preview-rewards reduction-check
+pin dev-unified=false preview preview-options preview-with-graph preview-rewards reduction-check
 
 # config NAME SUITE [seeds=A,B,...] [nocheck=CHECK,...] SETTING=VALUE...: a hand-picked config (no spaces inside a value)
 # nocheck turns off reachability, mechcheck, rebuildcheck, control or science-cost (see dev/run-tests.py)
 # In-game unit tests (tests/execute.lua); they stop before randomization, so there's no reachability data or MECHCHECK verdict
 config unit-tests smoke nocheck=reachability,mechcheck test-unit=true
 # The unified preview as releases have it (dev-unified off), so the preview alone has to turn on the unified randomizations still in development
+# Independent deposits and the planetary fix pass are part of it (user, 2026-10-17)
 config preview unified seeds=1,2,3,4 unified-preview=true dev-unified=false
+# The preview with every option next to it on, which it doesn't turn on itself (user, 2026-10-17): entity randomization with biters, spoiling and lightning moves
+config preview-options unified seeds=1,2 unified-preview=true dev-unified=false unified-entity=true unified-entity-biters=true unified-spoiling=true planetary-lightning=true
 # The preview with every logic build made twice, full and reduced (src/logic/analysis/reductions.lua), compared each time (hidden setting test-reductions, src/logic/analysis/reduction-check.lua); a run fails on any build where they disagree
 config reduction-check unified seeds=1 unified-preview=true dev-unified=false test-reductions=true
 # Planet rewards alone with the development handlers: the special machines trade places, each planet's science moves into the machine that arrived there (science_needs and rehome_plan in src/randomizations/planetary/rewards.lua), and the lock stage's own check keeps or reverts the moves
@@ -121,10 +124,9 @@ config overrides-toggles settings overrides=belt_speed;!crafting_machine_speed
 config overrides-set settings overrides=RESET:[entity=inserter].NUMERICAL;SET:[entity=inserter].rotation_speed=(X+Y)/2
 # Malformed overrides should only add warnings
 config overrides-malformed settings overrides=RESET:inserter;SET:[entity=inserter];NOT_AN_INSTRUCTION:x;not_a_randomization
-# The planetary fix pass chooses prerequisites only for failures left after specialized resource, lightning and freezing repairs, before unified first pass; test resources, climate and preview stages.
+# The planetary fix pass chooses prerequisites only for failures left after specialized resource, lightning and freezing repairs, before unified first pass; test resources and climate stages (the preview configs, which turn it on, test it with the preview's stages).
 config fix-pass unified seeds=1,2 dev-unified=true planetary-fix-pass=true planetary-oceans=true planetary-resources=true
 config fix-pass-climate unified seeds=1,2 dev-unified=true planetary-fix-pass=true planetary-oceans=true planetary-resources=true planetary-lightning=true planetary-freezing=true
-config fix-pass-preview unified seeds=1,2 unified-preview=true dev-unified=false planetary-fix-pass=true
 # Customizer backend: group/individual inheritance, direct values, energy, compound factors, recipe amounts and probabilities.
 config customizer-numerical settings seeds=1 logistic=none production=none military=none misc=none overrides=OFF:setting/propertyrandomizer-logistic;ON:belt_speed;ON:accumulator_buffer;ON:ammo_damage;ON:equipment_grid_sizes;ON:recipe_ingredients_numerical;ON:recipe_result_probabilities;PARAM:setting/propertyrandomizer-logistic.range=small;PARAM:setting/propertyrandomizer-logistic.variance=very_small;PARAM:belt_speed.variance=big;PARAM:accumulator_buffer.chaos=less;PARAM:ammo_damage.bias=better;PARAM:equipment_grid_sizes.range=small;PARAM:recipe_ingredients_numerical.variance=very_small;PARAM:recipe_result_probabilities.variance=very_small
 # Numerical entries implemented in misc modules, including key-only calls and toggle-only choices.
@@ -155,9 +157,9 @@ config exclusions-numerical unified seeds=1 dev-unified=true dupes=false logisti
 config exclusions-all unified seeds=1 dev-unified=true dupes=false unified-entity=true logistic=more production=more military=more misc=more overrides=EXCLUDE:all:group/logistics;EXCLUDE:all:prototype/recipe/iron-gear-wheel;EXCLUDE:graph/all:type/assembling-machine
 config exclusions-legacy settings seeds=1 dupes=false recipe=true recipe-tech-unlock=true technology=true logistic=none production=none military=none misc=none overrides=EXCLUDE:graph/all:prototype/recipe/iron-gear-wheel;EXCLUDE:graph/all:prototype/technology/logistics;EXCLUDE:randomization/recipe_ingredients:prototype/recipe/copper-cable
 config exclusions-legacy-item settings seeds=1 dupes=false item=true logistic=none production=none military=none misc=none overrides=EXCLUDE:graph/all:group/logistics;EXCLUDE:randomization/items:prototype/item/iron-plate
-# Independent deposits (src/randomizations/unified/deposit-copies.lua): without planet copies (coal, stone and crude oil are mined on two planets each), and on the user's usual settings (11-22 minutes and 12-15 GB of memory per game when run alone, 2026-10-07, so give it the machine: --jobs 1)
+# Independent deposits (src/randomizations/unified/deposit-copies.lua) without the preview and planet copies (coal, stone and crude oil are mined on two planets each)
+# The preview turns them on, so the preview configs test them too, dupes-preview with planet copies (11-22 minutes and 12-15 GB of memory per game when run alone, 2026-10-07, so give it the machine: --jobs 1)
 config deposits unified seeds=1,2 dev-unified=true independent-deposits=true
-config dupes-preview-deposits unified seeds=1 unified-preview=true dev-unified=false dupes=true dupe-count=2 independent-deposits=true
 
 config biome-placement settings seeds=1,2 logistic=none production=none military=none misc=none planetary-biome-placement=true
 config biome-placement-appearances settings seeds=1 logistic=none production=none military=none misc=none planetary-biome-placement=true planetary-biomes=true planetary-oceans=true
