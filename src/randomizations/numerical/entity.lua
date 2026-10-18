@@ -414,7 +414,8 @@ end
 randomizations.asteroid_collector_speed = function(id)
     if data.raw["asteroid-collector"] then
         for _, collector in pairs(data.raw["asteroid-collector"]) do
-            if collector.arm_speed_base ~= nil then
+            -- AsteroidCollectorPrototype::arm_speed_base defaults to 0.1 when absent; Space Age sets 0.2
+            if collector.arm_speed_base == nil then
                 collector.arm_speed_base = 0.1
             end
 
