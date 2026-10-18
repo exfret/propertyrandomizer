@@ -501,6 +501,10 @@ first_pass.execute = function(params)
     local trav_to_mechanics_key = {}
     local function order_slot(node)
         local mechanics_set = trav_to_mechanics[node.old_trav]
+        -- No mechanic needs a ranked affordability target for an unclassified identity.
+        if next(mechanics_set) == nil then
+            return
+        end
         local mechanics_list = {}
         for mechanic, _ in pairs(mechanics_set) do
             table.insert(mechanics_list, mechanic)
@@ -946,16 +950,18 @@ first_pass.execute = function(params)
         if node.trav and is_trav_ordered[node_key] == nil then
             is_trav_ordered[node_key] = true
             local mechanics_set = trav_to_mechanics[key(node)]
-            local mechanics_list = {}
-            for mechanic, _ in pairs(mechanics_set) do
-                table.insert(mechanics_list, mechanic)
+            if next(mechanics_set) ~= nil then
+                local mechanics_list = {}
+                for mechanic, _ in pairs(mechanics_set) do
+                    table.insert(mechanics_list, mechanic)
+                end
+                table.sort(mechanics_list)
+                local mechanics_list_key = gutils.concat(mechanics_list)
+                mechanics_sets_to_nodes[mechanics_list_key] = mechanics_sets_to_nodes[mechanics_list_key] or {}
+                mechanics_sets_to_size[mechanics_list_key] = mechanics_sets_to_size[mechanics_list_key] or 0
+                mechanics_sets_to_size[mechanics_list_key] = 1 + mechanics_sets_to_size[mechanics_list_key]
+                mechanics_sets_to_nodes[mechanics_list_key][key(node)] = mechanics_sets_to_size[mechanics_list_key]
             end
-            table.sort(mechanics_list)
-            local mechanics_list_key = gutils.concat(mechanics_list)
-            mechanics_sets_to_nodes[mechanics_list_key] = mechanics_sets_to_nodes[mechanics_list_key] or {}
-            mechanics_sets_to_size[mechanics_list_key] = mechanics_sets_to_size[mechanics_list_key] or 0
-            mechanics_sets_to_size[mechanics_list_key] = 1 + mechanics_sets_to_size[mechanics_list_key]
-            mechanics_sets_to_nodes[mechanics_list_key][key(node)] = mechanics_sets_to_size[mechanics_list_key]
         end
     end
 

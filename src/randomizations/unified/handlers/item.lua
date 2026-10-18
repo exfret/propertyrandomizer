@@ -324,11 +324,14 @@ item.reflect = function(graph, head_to_base, head_to_handler)
                     end
                 end
 
-                -- Find cost relative to position where this satisfies a mechanic, not the "actual" cost, which could be inflated too early in the game
+                -- A detected mechanic gets a ranked affordability target; an unclassified identity keeps its own unit price.
                 -- Costs are per unit of either form (lib/cost), so they compare across forms
-                -- A trav the final sort doesn't reach has no such position, and then its cost isn't known (no multiplier)
+                -- A protected trav the final sort doesn't reach has no ranked price (no multiplier).
                 local trav_mechanics_key = trav_to_mechanics_key[gutils.key(trav)]
-                local trav_rank = (mechanics_sets_to_nodes[trav_mechanics_key] or {})[gutils.key(trav)]
+                local trav_rank
+                if trav_mechanics_key ~= nil and trav_mechanics_key ~= "" then
+                    trav_rank = (mechanics_sets_to_nodes[trav_mechanics_key] or {})[gutils.key(trav)]
+                end
                 local to_use_for_trav_cost
                 if trav_rank ~= nil then
                     to_use_for_trav_cost = split_graph.nodes[mechanics_sets_to_ordered[trav_mechanics_key][trav_rank]]
@@ -340,7 +343,9 @@ item.reflect = function(graph, head_to_base, head_to_handler)
 
                 local slot_cost = material_to_cost[item_fluid.material_key(position)]
                 local trav_cost
-                if not config.item_fluids then
+                if trav_mechanics_key == nil or trav_mechanics_key == "" then
+                    trav_cost = material_to_cost[item_fluid.material_key(identity)]
+                elseif config.item_fluids ~= true then
                     -- As before items and fluids traded positions
                     if to_use_for_trav_cost ~= nil then
                         trav_cost = material_to_cost[gutils.key("item", to_use_for_trav_cost.name)]
