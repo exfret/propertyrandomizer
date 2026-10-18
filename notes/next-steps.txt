@@ -1,3 +1,15 @@
 CURRENTLY ON:
 
+ * Release 0.5.7
+    * Finish customizer
+    * Check over AI-generated locale, review and edit
+        * Maybe merge core and locale? Is there a reason for them to be separate?
+    * Bring unified into a stable state
+    * Remove special dev settings
+    * Review repo and clean up any slop
+    * Review dupes graphics?; maybe remove and don't include in update?
+    * Basic bug testing
+    * Check ways to integrate new logic niceties into old randomizations (like isolatability)
+    * More randomized recipes?
+
  * Maybe the work in progress described in wip.txt
