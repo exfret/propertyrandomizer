@@ -74,7 +74,7 @@ local function add_to_graph(node_type, node_name, prereqs, extra_info)
     graph[key(node_type, node_name)] = {
         type = node_type,
         name = node_name,
-        prereqs = prereqs
+        prereqs = prereqs,
     }
 
     if extra_info ~= nil then
@@ -98,8 +98,8 @@ for _, planet in pairs(data.raw.planet) do
             map_gen_settings = planet.map_gen_settings,
             surface_properties = planet.surface_properties,
             lightning_properties = planet.lightning_properties,
-            entities_require_heating = planet.entities_require_heating
-        }
+            entities_require_heating = planet.entities_require_heating,
+        },
     }
 end
 if data.raw.surface ~= nil then
@@ -110,8 +110,8 @@ if data.raw.surface ~= nil then
             prototype = {
                 type = surface_prot.type,
                 name = surface_prot.name,
-                surface_properties = surface_prot.surface_properties
-            }
+                surface_properties = surface_prot.surface_properties,
+            },
         }
     end
 end
@@ -175,7 +175,7 @@ local function recalculate_spoofed_recipe_categories()
             build_graph.spoofed_recipe_categories[spoofed_category_name] = {
                 categories = recipe.categories or {"crafting"},
                 input_fluids = fluid_amounts.input_fluids,
-                output_fluids = fluid_amounts.output_fluids
+                output_fluids = fluid_amounts.output_fluids,
             }
         end
     end
@@ -228,7 +228,7 @@ local function recalculate_spoofed_resource_categories()
             build_graph.spoofed_resource_categories[spoofed_category_name] = {
                 resource_category = data.raw["resource-category"][resource.category or "basic-solid"],
                 input_fluid = fluid_amounts.input_fluid,
-                output_fluid = fluid_amounts.output_fluid
+                output_fluid = fluid_amounts.output_fluid,
             }
         end
     end
@@ -264,7 +264,7 @@ recalculate_science_pack_sets()
 local crafting_machine_classes = {
     ["assembling-machine"] = true,
     furnace = true,
-    ["rocket-silo"] = true
+    ["rocket-silo"] = true,
 }
 
 -- is_crafting_machine_compatible_with_recipe
@@ -833,7 +833,7 @@ local function load()
             end
         end
     end
-    
+
     -- Update spoofed recipe/resource categories
     -- This should probably just be put directly in here with the rest of the mtm stuff...
     build_graph.recalculate_spoofed_recipe_categories()
@@ -867,12 +867,12 @@ local function load()
             -- TODO: Are there any extra requirements for the agricultural tower?
             table.insert(prereqs, {
                 type = "operate-entity-surface",
-                name = compound_key({ag_tower.name, surface_key})
+                name = compound_key({ag_tower.name, surface_key}),
             })
         end
 
         add_to_graph("agricultural-tower-surface", surface_key, prereqs, {
-            surface = surface_key
+            surface = surface_key,
         })
     end
 
@@ -887,7 +887,7 @@ local function load()
             for _, ammo in pairs(ammos) do
                 table.insert(prereqs, {
                     type = "item-surface",
-                    name = compound_key({ammo.name, surface_key})
+                    name = compound_key({ammo.name, surface_key}),
                 })
             end
 
@@ -908,7 +908,7 @@ local function load()
                     if gun_ammo_category == ammo_category_name then
                         table.insert(prereqs, {
                             type = "item-surface",
-                            name = compound_key({gun.name, surface_key})
+                            name = compound_key({gun.name, surface_key}),
                         })
                     end
                 end
@@ -928,11 +928,11 @@ local function load()
 
             table.insert(prereqs, {
                 type = "gun-category-surface",
-                name = compound_key({ammo_category_name, surface_key})
+                name = compound_key({ammo_category_name, surface_key}),
             })
             table.insert(prereqs, {
                 type = "ammo-category-surface",
-                name = compound_key({ammo_category_name, surface_key})
+                name = compound_key({ammo_category_name, surface_key}),
             })
 
             add_to_graph("damage-category-surface", compound_key({ammo_category_name, surface_key}), prereqs)
@@ -950,12 +950,12 @@ local function load()
         for ammo_category_name, _ in pairs(ammo_category_to_ammos) do
             table.insert(prereqs, {
                 type = "damage-category-surface",
-                name = compound_key({ammo_category_name, surface_key})
+                name = compound_key({ammo_category_name, surface_key}),
             })
         end
 
         add_to_graph("deal-damage-surface", surface_key, prereqs, {
-            surface = surface_key
+            surface = surface_key,
         })
     end
 
@@ -971,12 +971,12 @@ local function load()
         for _, entity in pairs(get_prototypes("asteroid-collector")) do
             table.insert(prereqs, {
                 type = "operate-entity-surface",
-                name = compound_key({entity.name, surface_key})
+                name = compound_key({entity.name, surface_key}),
             })
         end
 
         add_to_graph("asteroid-collection-surface", surface_prot.name, prereqs, {
-            surface = surface_key
+            surface = surface_key,
         })
     end
 
@@ -991,7 +991,7 @@ local function load()
             for surface_key, surface in pairs(surfaces) do
                 table.insert(prereqs, {
                     type = "build-entity-surface",
-                    name = compound_key({entity.name, surface_key})
+                    name = compound_key({entity.name, surface_key}),
                 })
             end
 
@@ -1010,7 +1010,7 @@ local function load()
             for surface_key, surface in pairs(surfaces) do
                 table.insert(prereqs, {
                     type = "build-entity-item-surface",
-                    name = compound_key({entity.name, surface_key})
+                    name = compound_key({entity.name, surface_key}),
                 })
             end
 
@@ -1032,13 +1032,13 @@ local function load()
                         type = "item-surface",
                         name = compound_key({item.name, surface_key}),
                         remove_caveat = {
-                            ["transported"] = true
-                        }
+                            ["transported"] = true,
+                        },
                     })
                 end
 
                 add_to_graph("build-entity-item-surface", compound_key({entity.name, surface_key}), prereqs, {
-                    surface = surface_key
+                    surface = surface_key,
                 })
             end
         end
@@ -1057,19 +1057,19 @@ local function load()
                     type = "entity-buildability-surface",
                     name = compound_key({entity.name, surface_key}),
                     remove_caveat = {
-                        ["transported"] = true
-                    }
+                        ["transported"] = true,
+                    },
                 })
                 table.insert(prereqs, {
                     type = "build-entity-item-surface",
                     name = compound_key({entity.name, surface_key}),
                     remove_caveat = {
-                        ["transported"] = true
-                    }
+                        ["transported"] = true,
+                    },
                 })
                 table.insert(prereqs, {
                     type = "surface",
-                    name = surface_key
+                    name = surface_key,
                 })
 
                 -- Check buildability conditions
@@ -1080,19 +1080,19 @@ local function load()
                 if surface_conditions_satisfied then
                     table.insert(prereqs, {
                         type = "build-entity-surface-condition-true",
-                        name = "canonical"
+                        name = "canonical",
                     })
                 else
                     table.insert(prereqs, {
                         type = "build-entity-surface-condition-false",
-                        name = "canonical"
+                        name = "canonical",
                     })
                 end
 
                 -- TODO: If it needs a rail
 
                 add_to_graph("build-entity-surface", compound_key({entity.name, surface_key}), prereqs, {
-                    surface = surface_key
+                    surface = surface_key,
                 })
             end
         end
@@ -1126,7 +1126,7 @@ local function load()
         for surface_key, surface in pairs(surfaces) do
             table.insert(prereqs, {
                 type = "build-tile-surface",
-                name = compound_key({tile.name, surface_key})
+                name = compound_key({tile.name, surface_key}),
             })
         end
 
@@ -1147,7 +1147,7 @@ local function load()
                 -- TODO: Check for conditions
                 table.insert(prereqs, {
                     type = "build-tile-item-surface-with-item",
-                    name = compound_key({tile.name, item.name, surface_key})
+                    name = compound_key({tile.name, item.name, surface_key}),
                 })
             end
 
@@ -1171,7 +1171,7 @@ local function load()
                     for _, tile_id in pairs(item.place_as_tile.tile_condition) do
                         table.insert(prereqs, {
                             type = "spawn-tile-surface",
-                            name = compound_key({tile_id, surface_key})
+                            name = compound_key({tile_id, surface_key}),
                         })
                     end
                 else
@@ -1179,7 +1179,7 @@ local function load()
                     -- TODO: Remove this assumption
                     table.insert(prereqs, {
                         type = "build-entity-surface-condition-true",
-                        name = "canonical"
+                        name = "canonical",
                     })
                 end
 
@@ -1200,14 +1200,14 @@ local function load()
 
                 table.insert(prereqs, {
                     type = "build-tile-item-surface-buildability",
-                    name = compound_key({tile.name, item.name, surface_key})
+                    name = compound_key({tile.name, item.name, surface_key}),
                 })
                 table.insert(prereqs, {
                     type = "item-surface",
                     name = compound_key({item.name, surface_key}),
                     remove_caveat = {
-                        ["transported"] = true
-                    }
+                        ["transported"] = true,
+                    },
                 })
 
                 add_to_graph("build-tile-item-surface-with-item", compound_key({tile.name, item.name, surface_key}), prereqs)
@@ -1227,26 +1227,26 @@ local function load()
                 type = "build-tile-item-surface",
                 name = compound_key({tile.name, surface_key}),
                 remove_caveat = {
-                    ["transported"] = true
-                }
+                    ["transported"] = true,
+                },
             })
             table.insert(prereqs, {
                 type = "valid-tile-placement-surface",
                 name = compound_key({tile.name, surface_key}),
                 remove_caveat = {
-                    ["transported"] = true
-                }
+                    ["transported"] = true,
+                },
             })
             table.insert(prereqs, {
                 type = "surface",
                 name = surface_key,
                 remove_caveat = {
-                    ["transported"] = true
-                }
+                    ["transported"] = true,
+                },
             })
 
             add_to_graph("build-tile-surface", compound_key({tile.name, surface_key}), prereqs, {
-                surface = surface_key
+                surface = surface_key,
             })
         end
     end
@@ -1261,7 +1261,7 @@ local function load()
         for surface_key, _ in pairs(surfaces) do
             table.insert(prereqs, {
                 type = "burn-item-surface",
-                name = compound_key({fuel.name, surface_key})
+                name = compound_key({fuel.name, surface_key}),
             })
         end
 
@@ -1278,19 +1278,19 @@ local function load()
 
             table.insert(prereqs, {
                 type = "item-surface",
-                name = compound_key({fuel.name, surface_key})
+                name = compound_key({fuel.name, surface_key}),
             })
             -- A fuel with several categories burns in a burner of any of them, but this node is an AND, so require all (stricter, so still sound)
             for _, fuel_category in pairs(fuel.fuel_categories) do
                 table.insert(prereqs, {
                     type = "fuel-category-burner-surface",
-                    name = compound_key({fuel_category, surface_key})
+                    name = compound_key({fuel_category, surface_key}),
                 })
             end
 
             add_to_graph("burn-item-surface", compound_key({fuel.name, surface_key}), prereqs, {
                 item = fuel.name,
-                surface = surface_key
+                surface = surface_key,
             })
         end
     end
@@ -1306,15 +1306,15 @@ local function load()
 
                 table.insert(prereqs, {
                     type = "item",
-                    name = capsule.name
+                    name = capsule.name,
                 })
                 table.insert(prereqs, {
                     type = "surface",
-                    name = surface_key
+                    name = surface_key,
                 })
 
                 add_to_graph("capsule-surface", compound_key({capsule.name, surface_key}), prereqs, {
-                    surface = surface_key
+                    surface = surface_key,
                 })
             end
         end
@@ -1329,7 +1329,7 @@ local function load()
     for _, robot in pairs(get_prototypes("capture-robot")) do
         table.insert(prereqs, {
             type = "spawn-entity",
-            name = robot.name
+            name = robot.name,
         })
     end
 
@@ -1345,15 +1345,15 @@ local function load()
 
             table.insert(prereqs, {
                 type = "spawn-entity-surface",
-                name = compound_key({spawner.name, surface_key})
+                name = compound_key({spawner.name, surface_key}),
             })
             table.insert(prereqs, {
                 type = "capture-robot",
-                name = "canonical"
+                name = "canonical",
             })
 
             add_to_graph("capture-spawner-surface", compound_key({spawner.name, surface_key}), prereqs, {
-                surface = surface_key
+                surface = surface_key,
             })
         end
     end
@@ -1368,7 +1368,7 @@ local function load()
         for _, cargo_pad in pairs(get_prototypes("cargo-landing-pad")) do
             table.insert(prereqs, {
                 type = "operate-entity-surface",
-                name = compound_key({cargo_pad.name, compound_key({"planet", planet.name})})
+                name = compound_key({cargo_pad.name, compound_key({"planet", planet.name})}),
             })
         end
 
@@ -1385,7 +1385,7 @@ local function load()
         if character.name == "character" then
             table.insert(prereqs, {
                 type = "starting-character",
-                name = "canonical"
+                name = "canonical",
             })
         end
 
@@ -1402,7 +1402,7 @@ local function load()
         for surface_key, surface in pairs(surfaces) do
             table.insert(prereqs, {
                 type = "craft-material-surface",
-                name = compound_key({material_name, surface_key})
+                name = compound_key({material_name, surface_key}),
             })
         end
 
@@ -1424,7 +1424,7 @@ local function load()
                 if not recipe.hide_from_stats then
                     table.insert(prereqs, {
                         type = "recipe-surface",
-                        name = compound_key({recipe.name, surface_key})
+                        name = compound_key({recipe.name, surface_key}),
                     })
                 end
             end
@@ -1447,12 +1447,12 @@ local function load()
         for surface_name, surface in pairs(surfaces) do
             table.insert(prereqs, {
                 type = "create-fluid-surface",
-                name = compound_key({fluid.name, surface_name})
+                name = compound_key({fluid.name, surface_name}),
             })
         end
 
         add_to_graph("create-fluid", fluid.name, prereqs, {
-            fluid = fluid.name
+            fluid = fluid.name,
         })
     end
 
@@ -1474,11 +1474,11 @@ local function load()
 
                     table.insert(prereqs, {
                         type = "spawn-tile-surface",
-                        name = compound_key({tile.name, surface_key})
+                        name = compound_key({tile.name, surface_key}),
                     })
                     table.insert(prereqs, {
                         type = "operate-entity-surface",
-                        name = compound_key({pump.name, surface_key})
+                        name = compound_key({pump.name, surface_key}),
                     })
 
                     add_to_graph("create-fluid-offshore-surface", compound_key({compound_key({pump.name, tile.name}), surface_key}), prereqs, {
@@ -1501,7 +1501,7 @@ local function load()
 
             table.insert(prereqs, {
                 type = "craft-material-surface",
-                name = compound_key({"fluid-" .. fluid.name, surface_key})
+                name = compound_key({"fluid-" .. fluid.name, surface_key}),
             })
 
             for _, tile in pairs(mtm_lookup(fluid_to_tiles, fluid.name)) do
@@ -1510,7 +1510,7 @@ local function load()
                     if not collision_mask_util.masks_collide(tile.collision_mask, pump.collision_mask or collision_mask_util.get_default_mask("offshore-pump")) then
                         table.insert(prereqs, {
                             type = "create-fluid-offshore-surface",
-                            name = compound_key({pump.name, tile.name, surface_key})
+                            name = compound_key({pump.name, tile.name, surface_key}),
                         })
                     end
                 end
@@ -1520,7 +1520,7 @@ local function load()
                 if boiler.output_fluid_box.filter == fluid.name then
                     table.insert(prereqs, {
                         type = "operate-entity-surface",
-                        name = compound_key({boiler.name, surface_key})
+                        name = compound_key({boiler.name, surface_key}),
                     })
                 end
             end
@@ -1537,7 +1537,7 @@ local function load()
                 if mines_to_fluid then
                     table.insert(prereqs, {
                         type = "mine-entity-surface",
-                        name = compound_key({resource.name, surface_key})
+                        name = compound_key({resource.name, surface_key}),
                     })
                 end
             end
@@ -1546,7 +1546,7 @@ local function load()
                 if reactor.output_fluid_box.filter == fluid.name then
                     table.insert(prereqs, {
                         type = "operate-entity-surface",
-                        name = compound_key({reactor.name, surface_key})
+                        name = compound_key({reactor.name, surface_key}),
                     })
                 end
             end
@@ -1555,14 +1555,14 @@ local function load()
                 if generator.output_fluid_box.filter == fluid.name then
                     table.insert(prereqs, {
                         type = "operate-entity-surface",
-                        name = compound_key({generator.name, surface_key})
+                        name = compound_key({generator.name, surface_key}),
                     })
                 end
             end
 
             add_to_graph("create-fluid-surface", compound_key({fluid.name, surface_key}), prereqs, {
                 fluid = fluid.name,
-                surface = surface_key
+                surface = surface_key,
             })
         end
     end
@@ -1576,7 +1576,7 @@ local function load()
     for _, surface_prot in pairs(get_prototypes("surface")) do
         table.insert(prereqs, {
             type = "space-platform",
-            name = compound_key({"space-surface", surface_prot.name})
+            name = compound_key({"space-surface", surface_prot.name}),
         })
     end
 
@@ -1591,7 +1591,7 @@ local function load()
 
     table.insert(prereqs, {
         type = "starting-character",
-        name = "canonical"
+        name = "canonical",
     })
 
     add_to_graph("create-space-platform-tech-unlock", "canonical", prereqs)
@@ -1607,7 +1607,7 @@ local function load()
 
     table.insert(prereqs, {
         type = "starting-character",
-        name = "canonical"
+        name = "canonical",
     })
 
     add_to_graph("gun-ammo-surface", "canonical", prereqs)
@@ -1631,18 +1631,18 @@ local function load()
             for _, electric_pole in pairs(get_prototypes("electric-pole")) do
                 table.insert(prereqs, {
                     type = "operate-entity-surface",
-                    name = compound_key({electric_pole.name, surface_key})
+                    name = compound_key({electric_pole.name, surface_key}),
                 })
             end
         elseif surface.type == "space-surface" then
             table.insert(prereqs, {
                 type = "electricity-distribution-space-platform",
-                name = "canonical"
+                name = "canonical",
             })
         end
 
         add_to_graph("electricity-distribution-surface", surface_key, prereqs, {
-            surface = surface_key
+            surface = surface_key,
         })
     end
 
@@ -1656,14 +1656,14 @@ local function load()
         for _, generator in pairs(get_prototypes("burner-generator")) do
             table.insert(prereqs, {
                 type = "operate-entity-surface",
-                name = compound_key({generator.name, surface_key})
+                name = compound_key({generator.name, surface_key}),
             })
         end
 
         for _, generator in pairs(get_prototypes("generator")) do
             table.insert(prereqs, {
                 type = "operate-entity-surface",
-                name = compound_key({generator.name, surface_key})
+                name = compound_key({generator.name, surface_key}),
             })
         end
 
@@ -1674,7 +1674,7 @@ local function load()
                 if attractor ~= nil and attractor.efficiency > 0 then
                     table.insert(prereqs, {
                         type = "operate-entity-surface",
-                        name = compound_key({attractor.name, surface_key})
+                        name = compound_key({attractor.name, surface_key}),
                     })
                 end
             end
@@ -1683,19 +1683,19 @@ local function load()
         for _, solar_panel in pairs(get_prototypes("solar-panel")) do
             table.insert(prereqs, {
                 type = "operate-entity-surface",
-                name = compound_key({solar_panel.name, surface_key})
+                name = compound_key({solar_panel.name, surface_key}),
             })
         end
 
         for _, generator in pairs(get_prototypes("fusion-generator")) do
             table.insert(prereqs, {
                 type = "operate-entity-surface",
-                name = compound_key({generator.name, surface_key})
+                name = compound_key({generator.name, surface_key}),
             })
         end
 
         add_to_graph("electricity-production-surface", surface_key, prereqs, {
-            surface = surface_key
+            surface = surface_key,
         })
     end
 
@@ -1708,15 +1708,15 @@ local function load()
 
         table.insert(prereqs, {
             type = "electricity-distribution-surface",
-            name = surface_key
+            name = surface_key,
         })
         table.insert(prereqs, {
             type = "electricity-production-surface",
-            name = surface_key
+            name = surface_key,
         })
 
         add_to_graph("electricity-surface", surface_key, prereqs, {
-            surface = surface_key
+            surface = surface_key,
         })
     end
 
@@ -1754,7 +1754,7 @@ local function load()
         roboport = "energy_source",
         ["rocket-silo"] = "energy_source",
         ["selector-combinator"] = "energy_source",
-        ["spider-vehicle"] = "energy_source"
+        ["spider-vehicle"] = "energy_source",
     }
     for entity_class, properties in pairs(operation_energy_sources) do
         for _, entity in pairs(get_prototypes(entity_class)) do
@@ -1773,33 +1773,33 @@ local function load()
                         if energy_source.type == "electric" then
                             table.insert(prereqs, {
                                 type = "electricity-surface",
-                                name = surface_key
+                                name = surface_key,
                             })
                         elseif energy_source.type == "burner" then
                             -- TODO: Also check for burnt fuel results and a valid burnt result inventory
                             for _, fuel_category in pairs(energy_source.fuel_categories or {"chemical"}) do
                                 table.insert(prereqs, {
                                     type = "fuel-category-surface",
-                                    name = compound_key({fuel_category, surface_key})
+                                    name = compound_key({fuel_category, surface_key}),
                                 })
                             end
                         elseif energy_source.type == "heat" then
                             table.insert(prereqs, {
                                 type = "heat-surface",
-                                name = surface_key
+                                name = surface_key,
                             })
                         elseif energy_source.type == "fluid" then
                             if energy_source.fluid_box.filter ~= nil then
                                 table.insert(prereqs, {
                                     type = "fluid-surface",
-                                    name = compound_key({energy_source.fluid_box.filter, surface_key})
+                                    name = compound_key({energy_source.fluid_box.filter, surface_key}),
                                 })
                             else
                                 for _, fluid in pairs(get_prototypes("fluid")) do
                                     if fluid.fuel_value ~= nil then
                                         table.insert(prereqs, {
                                             type = "fluid-surface",
-                                            name = compound_key({fluid.name, surface_key})
+                                            name = compound_key({fluid.name, surface_key}),
                                         })
                                     end
                                 end
@@ -1807,19 +1807,19 @@ local function load()
                         elseif energy_source.type == "void" then
                             table.insert(prereqs, {
                                 type = "void-energy",
-                                name = "canonical"
+                                name = "canonical",
                             })
                         end
                     -- Since energy_source is an OR, we still need to add a satisfier if there is none, so just use void
                     else
                         table.insert(prereqs, {
                             type = "void-energy",
-                            name = "canonical"
+                            name = "canonical",
                         })
                     end
 
                     add_to_graph("energy-source-surface", compound_key({entity.name, property, surface_key}), prereqs, {
-                        surface = surface_key
+                        surface = surface_key,
                     })
                 end
             end
@@ -1838,7 +1838,7 @@ local function load()
             for surface_name, surface in pairs(surfaces) do
                 table.insert(prereqs, {
                     type = "entity-buildability-surface",
-                    name = compound_key({entity.name, surface_name})
+                    name = compound_key({entity.name, surface_name}),
                 })
             end
 
@@ -1855,12 +1855,12 @@ local function load()
         for _, entity in pairs(buildable_entities[build_property]) do
             for surface_key, surface in pairs(surfaces) do
                 prereqs = {}
-    
+
                 -- Assume default collision mask means it can be placed
                 if entity.collision_mask == nil then
                     table.insert(prereqs, {
                         type = "entity-buildability-surface-true",
-                        name = "canonical"
+                        name = "canonical",
                     })
                 else
                     for _, tile in pairs(get_prototypes("tile")) do
@@ -1886,15 +1886,15 @@ local function load()
                             if buildable_on_tile then
                                 table.insert(prereqs, {
                                     type = "spawn-tile-surface",
-                                    name = compound_key({tile.name, surface_key})
+                                    name = compound_key({tile.name, surface_key}),
                                 })
                             end
                         end
                     end
                 end
-    
+
                 add_to_graph("entity-buildability-surface", compound_key({entity.name, surface_key}), prereqs, {
-                    surface = surface_key
+                    surface = surface_key,
                 })
             end
         end
@@ -1923,12 +1923,12 @@ local function load()
         for surface_key, surface in pairs(surfaces) do
             table.insert(prereqs, {
                 type = "fluid-surface",
-                name = compound_key({fluid.name, surface_key})
+                name = compound_key({fluid.name, surface_key}),
             })
         end
-        
+
         add_to_graph("fluid", fluid.name, prereqs, {
-            fluid = fluid.name
+            fluid = fluid.name,
         })
     end
 
@@ -1942,16 +1942,16 @@ local function load()
 
             table.insert(prereqs, {
                 type = "create-fluid-surface",
-                name = compound_key({fluid.name, surface_key})
+                name = compound_key({fluid.name, surface_key}),
             })
             table.insert(prereqs, {
                 type = "hold-fluid-surface",
-                name = compound_key({fluid.name, surface_key})
+                name = compound_key({fluid.name, surface_key}),
             })
 
             add_to_graph("fluid-surface", compound_key({fluid.name, surface_key}), prereqs, {
                 surface = surface_key,
-                fluid = fluid.name
+                fluid = fluid.name,
             })
         end
     end
@@ -1966,7 +1966,7 @@ local function load()
         for surface_key, surface in pairs(surfaces) do
             table.insert(prereqs, {
                 type = "fuel-category-surface",
-                name = compound_key({fuel_category.name, surface_key})
+                name = compound_key({fuel_category.name, surface_key}),
             })
         end
 
@@ -1983,7 +1983,7 @@ local function load()
         for surface_key, _ in pairs(surfaces) do
             table.insert(prereqs, {
                 type = "fuel-category-burner-surface",
-                name = compound_key({fuel_category.name, surface_key})
+                name = compound_key({fuel_category.name, surface_key}),
             })
         end
 
@@ -2003,12 +2003,12 @@ local function load()
             for _, burner in pairs(mtm_lookup(fuel_category_to_burners, fuel_category.name)) do
                 table.insert(prereqs, {
                     type = "operate-entity-surface",
-                    name = compound_key({burner.name, surface_key})
+                    name = compound_key({burner.name, surface_key}),
                 })
             end
 
             add_to_graph("fuel-category-burner-surface", compound_key({fuel_category.name, surface_key}), prereqs, {
-                surface = surface_key
+                surface = surface_key,
             })
         end
     end
@@ -2025,12 +2025,12 @@ local function load()
             for _, fuel in pairs(mtm_lookup(fuel_category_to_fuels, fuel_category.name)) do
                 table.insert(prereqs, {
                     type = "item-surface",
-                    name = compound_key({fuel.name, surface_key})
+                    name = compound_key({fuel.name, surface_key}),
                 })
             end
 
             add_to_graph("fuel-category-surface", compound_key({fuel_category.name, surface_key}), prereqs, {
-                surface = surface_key
+                surface = surface_key,
             })
         end
     end
@@ -2055,12 +2055,12 @@ local function load()
         for _, heat_pipe in pairs(get_prototypes("heat-pipe")) do
             table.insert(prereqs, {
                 type = "operate-entity-surface",
-                name = compound_key({heat_pipe.name, surface_key})
+                name = compound_key({heat_pipe.name, surface_key}),
             })
         end
 
         add_to_graph("heat-distribution-surface", surface_key, prereqs, {
-            surface = surface_key
+            surface = surface_key,
         })
     end
 
@@ -2069,7 +2069,7 @@ local function load()
     -- Do we have all we need to produce heat on this surface?
 
     local heat_producers = {
-        ["reactor"] = true
+        ["reactor"] = true,
     }
 
     for surface_key, surface in pairs(surfaces) do
@@ -2079,13 +2079,13 @@ local function load()
             for _, entity in pairs(get_prototypes(heat_producer_class)) do
                 table.insert(prereqs, {
                     type = "operate-entity-surface",
-                    name = compound_key({entity.name, surface_key})
+                    name = compound_key({entity.name, surface_key}),
                 })
             end
         end
 
         add_to_graph("heat-production-surface", surface_key, prereqs, {
-            surface = surface_key
+            surface = surface_key,
         })
     end
 
@@ -2098,15 +2098,15 @@ local function load()
 
         table.insert(prereqs, {
             type = "heat-production-surface",
-            name = surface_key
+            name = surface_key,
         })
         table.insert(prereqs, {
             type = "heat-distribution-surface",
-            name = surface_key
+            name = surface_key,
         })
 
         add_to_graph("heat-surface", surface_key, prereqs, {
-            surface = surface_key
+            surface = surface_key,
         })
     end
 
@@ -2125,14 +2125,14 @@ local function load()
                 if pipe.fluid_box.filter == nil or pipe.fluid_box.filter == fluid.name then
                     table.insert(prereqs, {
                         type = "operate-entity-surface",
-                        name = compound_key({pipe.name, surface_key})
+                        name = compound_key({pipe.name, surface_key}),
                     })
                 end
             end
 
             add_to_graph("hold-fluid-surface", compound_key({fluid.name, surface_key}), prereqs, {
                 surface = surface_key,
-                fluid = fluid
+                fluid = fluid,
             })
         end
     end
@@ -2147,12 +2147,12 @@ local function load()
         for surface_key, surface in pairs(surfaces) do
             table.insert(prereqs, {
                 type = "item-surface",
-                name = compound_key({item.name, surface_key})
+                name = compound_key({item.name, surface_key}),
             })
         end
 
         add_to_graph("item", item.name, prereqs, {
-            item = item.name
+            item = item.name,
         })
     end
 
@@ -2169,13 +2169,13 @@ local function load()
             if surface.type == "space-surface" then
                 table.insert(prereqs, {
                     type = "item-surface",
-                    name = compound_key({item.name, surface_key})
+                    name = compound_key({item.name, surface_key}),
                 })
             end
         end
 
         add_to_graph("item-space-platform", item.name, prereqs, {
-            item = item.name
+            item = item.name,
         })
     end
 
@@ -2189,20 +2189,20 @@ local function load()
 
             table.insert(prereqs, {
                 type = "craft-material-surface",
-                name = compound_key({"item-" .. item.name, surface_key})
+                name = compound_key({"item-" .. item.name, surface_key}),
             })
 
             for _, entity in pairs(mtm_lookup(mining_result_item_to_entities, item.name)) do
                 table.insert(prereqs, {
                     type = "mine-entity-surface",
-                    name = compound_key({entity.name, surface_key})
+                    name = compound_key({entity.name, surface_key}),
                 })
             end
 
             for _, tile in pairs(mtm_lookup(mining_result_to_tiles, item.name)) do
                 table.insert(prereqs, {
                     type = "mine-tile-surface",
-                    name = compound_key({tile.name, surface_key})
+                    name = compound_key({tile.name, surface_key}),
                 })
             end
 
@@ -2226,7 +2226,7 @@ local function load()
                         if results_in_item then
                             table.insert(prereqs, {
                                 type = "mine-asteroid-chunk-surface",
-                                name = compound_key({asteroid_chunk.name, surface_key})
+                                name = compound_key({asteroid_chunk.name, surface_key}),
                             })
                         end
                     end
@@ -2234,28 +2234,28 @@ local function load()
 
                 table.insert(prereqs, {
                     type = "send-item-to-orbit",
-                    name = item.name
+                    name = item.name,
                 })
             end
 
             for _, entity in pairs(mtm_lookup(loot_to_entities, item.name)) do
                 table.insert(prereqs, {
                     type = "loot-entity-surface",
-                    name = compound_key({entity.name, surface_key})
+                    name = compound_key({entity.name, surface_key}),
                 })
             end
 
             for _, item_2 in pairs(mtm_lookup(spoil_result_to_items, item.name)) do
                 table.insert(prereqs, {
                     type = "item-surface",
-                    name = compound_key({item_2.name, surface_key})
+                    name = compound_key({item_2.name, surface_key}),
                 })
             end
 
             for _, item_2 in pairs(mtm_lookup(burnt_result_to_fuels, item.name)) do
                 table.insert(prereqs, {
                     type = "burn-item-surface",
-                    name = compound_key({item_2.name, surface_key})
+                    name = compound_key({item_2.name, surface_key}),
                 })
             end
 
@@ -2263,7 +2263,7 @@ local function load()
                 for _, item_2 in pairs(mtm_lookup(rocket_launch_product_to_items, item.name)) do
                     table.insert(prereqs, {
                         type = "send-item-to-orbit-planet",
-                        name = compound_key({item_2.name, surface.name})
+                        name = compound_key({item_2.name, surface.name}),
                     })
                 end
 
@@ -2271,8 +2271,8 @@ local function load()
                     type = "transport-item-to-planet",
                     name = compound_key({item.name, surface.name}),
                     add_caveat = {
-                        ["transported"] = true
-                    }
+                        ["transported"] = true,
+                    },
                 })
             end
 
@@ -2292,7 +2292,7 @@ local function load()
 
             add_to_graph("item-surface", compound_key({item.name, surface_key}), prereqs, {
                 item = item.name,
-                surface = surface_key
+                surface = surface_key,
             })
         end
     end
@@ -2308,7 +2308,7 @@ local function load()
             for surface_key, surface in pairs(surfaces) do
                 table.insert(prereqs, {
                     type = "loot-entity-surface",
-                    name = compound_key({entity.name, surface_key})
+                    name = compound_key({entity.name, surface_key}),
                 })
             end
 
@@ -2327,18 +2327,18 @@ local function load()
 
                 table.insert(prereqs, {
                     type = "spawn-entity-surface",
-                    name = compound_key({entity.name, surface_key})
+                    name = compound_key({entity.name, surface_key}),
                 })
                 -- Getting loot means killing it, which needs something that deals damage
                 -- Without this, a Gleba start looted Gleba spawners before any weapon, so item randomization put a stone furnace in their loot
                 -- TODO: damage-type-amount-surface, for resistances
                 table.insert(prereqs, {
                     type = "deal-damage-surface",
-                    name = surface_key
+                    name = surface_key,
                 })
 
                 add_to_graph("loot-entity-surface", compound_key({entity.name, surface_key}), prereqs, {
-                    surface = surface_key
+                    surface = surface_key,
                 })
             end
         end
@@ -2355,7 +2355,7 @@ local function load()
         for _, surface_prot in pairs(get_prototypes("surface")) do
             table.insert(prereqs, {
                 type = "mine-asteroid-chunk-surface",
-                name = compound_key({asteroid_chunk.name, compound_key({"space-surface", surface_prot.name})})
+                name = compound_key({asteroid_chunk.name, compound_key({"space-surface", surface_prot.name})}),
             })
         end
 
@@ -2375,16 +2375,16 @@ local function load()
 
             table.insert(prereqs, {
                 type = "spawn-asteroid-chunk-surface",
-                name = compound_key({asteroid_chunk.name, compound_key({"space-surface", surface_prot.name})})
+                name = compound_key({asteroid_chunk.name, compound_key({"space-surface", surface_prot.name})}),
             })
             table.insert(prereqs, {
                 type = "asteroid-collection-surface",
-                name = surface_prot.name
+                name = surface_prot.name,
             })
 
             -- Because surface_prot is not a build-graph surface, doing surface_prot.name does not give the right key; we need to build the surface name manually
             add_to_graph("mine-asteroid-chunk-surface", compound_key({asteroid_chunk.name, compound_key({"space-surface", surface_prot.name})}), prereqs, {
-                surface = compound_key({"space-surface", surface_prot.name})
+                surface = compound_key({"space-surface", surface_prot.name}),
             })
         end
     end
@@ -2400,7 +2400,7 @@ local function load()
             for surface_key, surface in pairs(surfaces) do
                 table.insert(prereqs, {
                     type = "mine-entity-surface",
-                    name = compound_key({entity.name, surface_key})
+                    name = compound_key({entity.name, surface_key}),
                 })
             end
 
@@ -2419,30 +2419,30 @@ local function load()
 
                 table.insert(prereqs, {
                     type = "spawn-entity-surface",
-                    name = compound_key({entity.name, surface_key})
+                    name = compound_key({entity.name, surface_key}),
                 })
 
                 if entity.minable.required_fluid ~= nil then
                     table.insert(prereqs, {
                         type = "fluid-surface",
-                        name = compound_key({entity.minable.required_fluid, surface_key})
+                        name = compound_key({entity.minable.required_fluid, surface_key}),
                     })
 
                     table.insert(prereqs, {
                         type = "mining-with-fluid-unlock",
-                        name = "canonical"
+                        name = "canonical",
                     })
                 end
 
                 if entity.type == "resource" then
                     table.insert(prereqs, {
                         type = "resource-category-surface",
-                        name = compound_key({resource_to_spoofed_category_name(entity), surface_key})
+                        name = compound_key({resource_to_spoofed_category_name(entity), surface_key}),
                     })
                 end
 
                 add_to_graph("mine-entity-surface", compound_key({entity.name, surface_key}), prereqs, {
-                    surface = surface_key
+                    surface = surface_key,
                 })
             end
         end
@@ -2460,7 +2460,7 @@ local function load()
             for surface_key, surface in pairs(surfaces) do
                 table.insert(prereqs, {
                     type = "mine-tile-surface",
-                    name = compound_key({tile.name, surface_key})
+                    name = compound_key({tile.name, surface_key}),
                 })
             end
 
@@ -2479,11 +2479,11 @@ local function load()
 
                 table.insert(prereqs, {
                     type = "spawn-tile-surface",
-                    name = compound_key({tile.name, surface_key})
+                    name = compound_key({tile.name, surface_key}),
                 })
 
                 add_to_graph("mine-tile-surface", compound_key({tile.name, surface_key}), prereqs, {
-                    surface = surface_key
+                    surface = surface_key,
                 })
             end
         end
@@ -2509,7 +2509,7 @@ local function load()
         if satisfies_node then
             table.insert(prereqs, {
                 type = "technology",
-                name = technology.name
+                name = technology.name,
             })
         end
     end
@@ -2526,7 +2526,7 @@ local function load()
         for surface_key, surface in pairs(surfaces) do
             table.insert(prereqs, {
                 type = "operate-entity-surface",
-                name = compound_key({entity.name, surface_key})
+                name = compound_key({entity.name, surface_key}),
             })
         end
 
@@ -2562,7 +2562,7 @@ local function load()
             for _, property in pairs(property_list) do
                 table.insert(prereqs, {
                     type = "energy-source-surface",
-                    name = compound_key({entity.name, property, surface_key})
+                    name = compound_key({entity.name, property, surface_key}),
                 })
 
                 -- I would check that the heat energy source is a production source, not a powered source, but being heat powered leads to the same requirements anyways
@@ -2573,13 +2573,13 @@ local function load()
 
             table.insert(prereqs, {
                 type = "spawn-entity-surface",
-                name = compound_key({entity.name, surface_key})
+                name = compound_key({entity.name, surface_key}),
             })
 
             if fluid_required_for_operation[entity.type] then
                 table.insert(prereqs, {
                     type = "operate-entity-surface-fluid",
-                    name = compound_key({entity.name, surface_key})
+                    name = compound_key({entity.name, surface_key}),
                 })
             end
 
@@ -2587,11 +2587,11 @@ local function load()
             if entity.type == "thruster" then
                 table.insert(prereqs, {
                     type = "fluid-surface",
-                    name = compound_key({entity.fuel_fluid_box.filter, surface_key})
+                    name = compound_key({entity.fuel_fluid_box.filter, surface_key}),
                 })
                 table.insert(prereqs, {
                     type = "fluid-surface",
-                    name = compound_key({entity.oxidizer_fluid_box.filter, surface_key})
+                    name = compound_key({entity.oxidizer_fluid_box.filter, surface_key}),
                 })
             end
 
@@ -2600,11 +2600,11 @@ local function load()
                 if entity.type == "heat-pipe" then
                     doesnt_freeze = true
                 end
-                
+
                 if not doesnt_freeze then
                     table.insert(prereqs, {
                         type = "heat-surface",
-                        name = surface_key
+                        name = surface_key,
                     })
                 end
             end
@@ -2612,14 +2612,14 @@ local function load()
             if ammo_required_for_operation[entity.type] then
                 table.insert(prereqs, {
                     type = "operate-entity-surface-ammo",
-                    name = compound_key({entity.name, surface_key})
+                    name = compound_key({entity.name, surface_key}),
                 })
             end
 
             -- TODO: entity-operation-items, like PyAL modules
 
             add_to_graph("operate-entity-surface", compound_key({entity.name, surface_key}), prereqs, {
-                surface = surface_key
+                surface = surface_key,
             })
         end
     end
@@ -2637,7 +2637,7 @@ local function load()
                     for _, ammo_category in pairs(get_ammo_categories(entity.attack_parameters)) do
                         table.insert(prereqs, {
                             type = "ammo-category-surface",
-                            name = compound_key({ammo_category, surface_key})
+                            name = compound_key({ammo_category, surface_key}),
                         })
                     end
                 elseif entity.type == "artillery-turret" then
@@ -2645,13 +2645,13 @@ local function load()
                     for _, ammo_category in pairs(get_ammo_categories(gun.attack_parameters)) do
                         table.insert(prereqs, {
                             type = "ammo-category-surface",
-                            name = compound_key({ammo_category, surface_key})
+                            name = compound_key({ammo_category, surface_key}),
                         })
                     end
                 end
 
                 add_to_graph("operate-entity-surface-ammo", compound_key({entity.name, surface_key}), prereqs, {
-                    surface = surface_key
+                    surface = surface_key,
                 })
             end
         end
@@ -2672,32 +2672,32 @@ local function load()
                     ["fusion-reactor"] = true,
                     generator = true
                 ]]
-                
+
                 if entity.type == "boiler" then
                     -- Assume it has a filter set
                     -- TODO: Get rid of this assumption!
                     table.insert(prereqs, {
                         type = "fluid-surface",
-                        name = compound_key({entity.fluid_box.filter, surface_key})
+                        name = compound_key({entity.fluid_box.filter, surface_key}),
                     })
                 end
                 if entity.type == "fusion-generator" then
                     table.insert(prereqs, {
                         type = "fluid-surface",
-                        name = compound_key({entity.input_fluid_box.filter, surface_key})
+                        name = compound_key({entity.input_fluid_box.filter, surface_key}),
                     })
                 end
                 if entity.type == "fusion-reactor" then
                     table.insert(prereqs, {
                         type = "fluid-surface",
-                        name = compound_key({entity.input_fluid_box.filter, surface_key})
+                        name = compound_key({entity.input_fluid_box.filter, surface_key}),
                     })
                 end
                 if entity.type == "generator" then
                     if entity.fluid_box.filter ~= nil then
                         table.insert(prereqs, {
                             type = "fluid-surface",
-                            name = compound_key({entity.fluid_box.filter, surface_key})
+                            name = compound_key({entity.fluid_box.filter, surface_key}),
                         })
                     else
                         if not burns_fluid then
@@ -2708,7 +2708,7 @@ local function load()
                                 if fluid.fuel_value ~= nil then
                                     table.insert(prereqs, {
                                         type = "fluid-surface",
-                                        name = compound_key({fluid.name, surface_key})
+                                        name = compound_key({fluid.name, surface_key}),
                                     })
                                 end
                             end
@@ -2720,14 +2720,14 @@ local function load()
                         for _, stream_fluid_property in pairs(entity.attack_parameters.fluids) do
                             table.insert(prereqs, {
                                 type = "fluid-surface",
-                                name = compound_key({stream_fluid_property.type, surface_key})
+                                name = compound_key({stream_fluid_property.type, surface_key}),
                             })
                         end
                     end
                 end
 
                 add_to_graph("operate-entity-surface-fluid", compound_key({entity.name, surface_key}), prereqs, {
-                    surface = surface_key
+                    surface = surface_key,
                 })
             end
         end
@@ -2743,12 +2743,12 @@ local function load()
         if planet.name == constants.starting_planet then
             table.insert(prereqs, {
                 type = "starting-planet",
-                name = "canonical"
+                name = "canonical",
             })
         end
         table.insert(prereqs, {
             type = "space-location",
-            name = planet.name
+            name = planet.name,
         })
 
         add_to_graph("planet", planet.name, prereqs)
@@ -2764,7 +2764,7 @@ local function load()
         for _, surface_prot in pairs(get_prototypes("surface")) do
             table.insert(prereqs, {
                 type = "send-surface-starter-pack-planet",
-                name = compound_key({surface_prot.name, planet.name})
+                name = compound_key({surface_prot.name, planet.name}),
             })
         end
 
@@ -2785,8 +2785,8 @@ local function load()
                         type = "item-surface",
                         name = compound_key({item.name, surface_key}),
                         remove_caveat = {
-                            ["transported"] = true
-                        }
+                            ["transported"] = true,
+                        },
                     })
                 end
             end
@@ -2805,15 +2805,15 @@ local function load()
 
             table.insert(prereqs, {
                 type = "entity-buildability-surface",
-                name = compound_key({entity.name, surface_key})
+                name = compound_key({entity.name, surface_key}),
             })
             table.insert(prereqs, {
                 type = "plant-entity-item-surface",
-                name = compound_key({entity.name, surface_key})
+                name = compound_key({entity.name, surface_key}),
             })
             table.insert(prereqs, {
                 type = "surface",
-                name = surface_key
+                name = surface_key,
             })
 
             -- Check buildability conditions
@@ -2825,17 +2825,17 @@ local function load()
             if surface_conditions_satisfied then
                 table.insert(prereqs, {
                     type = "plant-entity-surface-condition-true",
-                    name = "canonical"
+                    name = "canonical",
                 })
             else
                 table.insert(prereqs, {
                     type = "plant-entity-surface-condition-false",
-                    name = "canonical"
+                    name = "canonical",
                 })
             end
 
             add_to_graph("plant-entity-surface", compound_key({entity.name, surface_key}), prereqs, {
-                surface = surface_key
+                surface = surface_key,
             })
         end
     end
@@ -2853,15 +2853,15 @@ local function load()
 
             table.insert(prereqs, {
                 type = "plant-entity-surface",
-                name = compound_key({entity.name, surface_key})
+                name = compound_key({entity.name, surface_key}),
             })
             table.insert(prereqs, {
                 type = "agricultural-tower-surface",
-                name = surface_key
+                name = surface_key,
             })
 
             add_to_graph("plant-entity-surface-automatability", compound_key({entity.name, surface_key}), prereqs, {
-                surface = surface_key
+                surface = surface_key,
             })
         end
     end
@@ -2892,7 +2892,7 @@ local function load()
         for surface_key, surface in pairs(surfaces) do
             table.insert(prereqs, {
                 type = "recipe-surface",
-                name = compound_key({recipe.name, surface_key})
+                name = compound_key({recipe.name, surface_key}),
             })
         end
 
@@ -2911,7 +2911,7 @@ local function load()
         for surface_key, surface in pairs(surfaces) do
             table.insert(prereqs, {
                 type = "recipe-category-surface",
-                name = compound_key({spoofed_category_name, surface_key})
+                name = compound_key({spoofed_category_name, surface_key}),
             })
         end
 
@@ -2928,14 +2928,14 @@ local function load()
 
             table.insert(prereqs, {
                 type = "recipe-category-surface-automation",
-                name = compound_key({spoofed_category_name, surface_key})
+                name = compound_key({spoofed_category_name, surface_key}),
             })
             if surface.type == "planet" then
                 if spoofed_category.input_fluids == 0 and spoofed_category.output_fluids == 0 then
                     for _, character in pairs(get_prototypes("character")) do
                         if character.crafting_categories ~= nil then
                             local has_crafting_category = false
-    
+
                             for _, category in pairs(character.crafting_categories) do
                                 for _, recipe_category in pairs(spoofed_category.categories) do
                                     if category == recipe_category then
@@ -2943,11 +2943,11 @@ local function load()
                                     end
                                 end
                             end
-    
+
                             if has_crafting_category then
                                 table.insert(prereqs, {
                                     type = "surface",
-                                    name = surface_key
+                                    name = surface_key,
                                 })
                             end
                         end
@@ -2956,7 +2956,7 @@ local function load()
             end
 
             add_to_graph("recipe-category-surface", compound_key({spoofed_category_name, surface_key}), prereqs, {
-                surface = surface_key
+                surface = surface_key,
             })
         end
     end
@@ -2975,14 +2975,14 @@ local function load()
                     if is_crafting_machine_compatible_with_recipe_category(crafting_machine, spooofed_category) then
                         table.insert(prereqs, {
                             type = "operate-entity-surface",
-                            name = compound_key({crafting_machine.name, surface_key})
+                            name = compound_key({crafting_machine.name, surface_key}),
                         })
                     end
                 end
             end
 
             add_to_graph("recipe-category-surface-automation", compound_key({spoofed_category_name, surface_key}), prereqs, {
-                surface = surface_key
+                surface = surface_key,
             })
         end
     end
@@ -3005,7 +3005,7 @@ local function load()
                             ing = ing,
                             is_ingredient = true,
                             type = "item-surface",
-                            name = compound_key({ing.name, surface_key})
+                            name = compound_key({ing.name, surface_key}),
                         })
                     elseif ing.type == "fluid" then
                         num_input_fluids = num_input_fluids + 1
@@ -3013,7 +3013,7 @@ local function load()
                             ing = ing,
                             is_ingredient = true,
                             type = "fluid-surface",
-                            name = compound_key({ing.name, surface_key})
+                            name = compound_key({ing.name, surface_key}),
                         })
                     end
                 end
@@ -3028,13 +3028,13 @@ local function load()
             local spoofed_category_name = compound_key({compound_key(recipe.categories or {"crafting"}), num_input_fluids, num_output_fluids})
             table.insert(prereqs, {
                 type = "recipe-category-surface",
-                name = compound_key({spoofed_category_name, surface_key})
+                name = compound_key({spoofed_category_name, surface_key}),
             })
 
             if recipe.enabled == false then
                 table.insert(prereqs, {
                     type = "recipe-tech-unlock",
-                    name = recipe.name
+                    name = recipe.name,
                 })
             end
 
@@ -3046,24 +3046,24 @@ local function load()
             if surface_conditions_satisfied then
                 table.insert(prereqs, {
                     type = "recipe-surface-condition-true",
-                    name = "canonical"
+                    name = "canonical",
                 })
             else
                 table.insert(prereqs, {
                     type = "recipe-surface-condition-false",
-                    name = "canonical"
+                    name = "canonical",
                 })
             end
 
             -- Add the actual surface
             table.insert(prereqs, {
                 type = "surface",
-                name = surface_key
+                name = surface_key,
             })
 
             add_to_graph("recipe-surface", compound_key({recipe.name, surface_key}), prereqs, {
                 recipe = recipe.name,
-                surface = surface_key
+                surface = surface_key,
             })
         end
     end
@@ -3094,7 +3094,7 @@ local function load()
         for _, tech in pairs(mtm_lookup(recipe_to_technology, recipe.name)) do
             table.insert(prereqs, {
                 type = "technology",
-                name = tech.name
+                name = tech.name,
             })
         end
 
@@ -3116,7 +3116,7 @@ local function load()
         end
 
         add_to_graph("research-science-pack-set", science_pack_set_name, prereqs, {
-            science_pack_set = science_pack_set
+            science_pack_set = science_pack_set,
         })
     end
 
@@ -3141,7 +3141,7 @@ local function load()
             end
 
             add_to_graph("research-science-pack-set-surface", compound_key({science_pack_set_name, surface_key}), prereqs, {
-                surface = surface_key
+                surface = surface_key,
             })
         end
     end
@@ -3156,7 +3156,7 @@ local function load()
         for surface_key, surface in pairs(surfaces) do
             table.insert(prereqs, {
                 type = "resource-category-surface",
-                name = compound_key({spoofed_category_name, surface_key})
+                name = compound_key({spoofed_category_name, surface_key}),
             })
         end
 
@@ -3185,7 +3185,7 @@ local function load()
                     if has_mining_category then
                         table.insert(prereqs, {
                             type = "character",
-                            name = character.name
+                            name = character.name,
                         })
                     end
                 end
@@ -3226,13 +3226,13 @@ local function load()
                 if has_resource_category then
                     table.insert(prereqs, {
                         type = "operate-entity-surface",
-                        name = compound_key({mining_drill.name, surface_key})
+                        name = compound_key({mining_drill.name, surface_key}),
                     })
                 end
             end
 
             add_to_graph("resource-category-surface", compound_key({spoofed_category_name, surface_key}), prereqs, {
-                surface = surface_key
+                surface = surface_key,
             })
         end
     end
@@ -3248,7 +3248,7 @@ local function load()
             for _, recipe in pairs(mtm_lookup(crafting_machine_to_recipes, silo.name)) do
                 table.insert(prereqs, {
                     type = "rocket-part-recipe-planet",
-                    name = compound_key({silo.name, recipe.name, planet.name})
+                    name = compound_key({silo.name, recipe.name, planet.name}),
                 })
             end
         end
@@ -3268,11 +3268,11 @@ local function load()
                 local surface_key = compound_key({"planet", planet.name})
                 table.insert(prereqs, {
                     type = "operate-entity-surface",
-                    name = compound_key({silo.name, surface_key})
+                    name = compound_key({silo.name, surface_key}),
                 })
                 table.insert(prereqs, {
                     type = "recipe-surface",
-                    name = compound_key({recipe.name, surface_key})
+                    name = compound_key({recipe.name, surface_key}),
                 })
 
                 add_to_graph("rocket-part-recipe-planet", compound_key({silo.name, recipe.name, planet.name}), prereqs)
@@ -3308,7 +3308,7 @@ local function load()
                 if lab_can_hold_science_packs then
                     table.insert(prereqs, {
                         type = "operate-entity-surface",
-                        name = compound_key({lab.name, surface_key})
+                        name = compound_key({lab.name, surface_key}),
                     })
                 end
             end
@@ -3335,7 +3335,7 @@ local function load()
         for _, planet in pairs(get_prototypes("planet")) do
             table.insert(prereqs, {
                 type = "send-item-to-orbit-planet",
-                name = compound_key({item.name, planet.name})
+                name = compound_key({item.name, planet.name}),
             })
         end
 
@@ -3352,30 +3352,30 @@ local function load()
 
             table.insert(prereqs, {
                 type = "rocket-launch-planet",
-                name = planet.name
+                name = planet.name,
             })
             table.insert(prereqs, {
                 type = "item-surface",
                 name = compound_key({item.name, compound_key({"planet", planet.name})}),
                 add_caveat = {
-                    ["transported"] = true
-                }
+                    ["transported"] = true,
+                },
             })
             table.insert(prereqs, {
                 type = "planet",
-                name = planet.name
+                name = planet.name,
             })
             -- Launching needs a cargo landing pad on the planet, as in the logic graph's launch node (src/logic/builders/abstract.lua), which the end-of-load checks judge by
             -- Without this, item randomization could move the landing pad's item somewhere only reachable after launching, and nothing in space could be reached
             table.insert(prereqs, {
                 type = "cargo-landing-pad-planet",
-                name = planet.name
+                name = planet.name,
             })
             -- TODO: Calculate weight if it's nil
             if item.weight ~= nil and item.weight > get_prototypes("utility-constants").default.default_rocket_lift_weight then
                 table.insert(prereqs, {
                     type = "send-heavy-item-to-orbit",
-                    name = "canonical"
+                    name = "canonical",
                 })
             end
 
@@ -3415,8 +3415,8 @@ local function load()
                             type = "send-item-to-orbit-planet",
                             name = compound_key({starter_pack.name, planet.name}),
                             remove_caveat = {
-                                ["transported"] = true
-                            }
+                                ["transported"] = true,
+                            },
                         })
                     end
                 end
@@ -3434,15 +3434,15 @@ local function load()
 
         table.insert(prereqs, {
             type = "space-location-discovery",
-            name = space_connection.to
+            name = space_connection.to,
         })
         table.insert(prereqs, {
             type = "space-location",
-            name = space_connection.from
+            name = space_connection.from,
         })
         table.insert(prereqs, {
             type = "spaceship",
-            name = "canonical"
+            name = "canonical",
         })
 
         add_to_graph("space-connection", space_connection.name, prereqs)
@@ -3458,15 +3458,15 @@ local function load()
 
         table.insert(prereqs, {
             type = "space-location-discovery",
-            name = space_connection.from
+            name = space_connection.from,
         })
         table.insert(prereqs, {
             type = "space-location",
-            name = space_connection.to
+            name = space_connection.to,
         })
         table.insert(prereqs, {
             type = "spaceship",
-            name = "canonical"
+            name = "canonical",
         })
 
         add_to_graph("space-connection-reverse", space_connection.name, prereqs)
@@ -3484,20 +3484,20 @@ local function load()
                 if space_connection.to == space_location.name then
                     table.insert(prereqs, {
                         type = "space-connection",
-                        name = space_connection.name
+                        name = space_connection.name,
                     })
                 end
                 if space_connection.from == space_location.name then
                     table.insert(prereqs, {
                         type = "space-connection-reverse",
-                        name = space_connection.name
+                        name = space_connection.name,
                     })
                 end
             end
             if space_location_class == "planet" then
                 table.insert(prereqs, {
                     type = "planet-launch",
-                    name = space_location.name
+                    name = space_location.name,
                 })
             end
 
@@ -3526,7 +3526,7 @@ local function load()
                     if unlocks_location then
                         table.insert(prereqs, {
                             type = "technology",
-                            name = tech.name
+                            name = tech.name,
                         })
                     end
                 end
@@ -3545,16 +3545,16 @@ local function load()
 
         table.insert(prereqs, {
             type = "create-space-platform-tech-unlock",
-            name = "canonical"
+            name = "canonical",
         })
 
         table.insert(prereqs, {
             type = "send-surface-starter-pack",
-            name = surface_prot.name
+            name = surface_prot.name,
         })
 
         add_to_graph("space-platform", compound_key({"space-surface", surface_prot.name}), prereqs, {
-            surface = compound_key({"space-surface", surface_prot.name})
+            surface = compound_key({"space-surface", surface_prot.name}),
         })
     end
 
@@ -3567,7 +3567,7 @@ local function load()
     for _, surface_prot in pairs(get_prototypes("surface")) do
         table.insert(prereqs, {
             type = "spaceship-surface",
-            name = compound_key({"canonical", compound_key({"space-surface", surface_prot.name})})
+            name = compound_key({"canonical", compound_key({"space-surface", surface_prot.name})}),
         })
     end
 
@@ -3583,12 +3583,12 @@ local function load()
         for _, thruster in pairs(get_prototypes("thruster")) do
             table.insert(prereqs, {
                 type = "operate-entity-surface",
-                name = compound_key({thruster.name, compound_key({"space-surface", surface_prot.name})})
+                name = compound_key({thruster.name, compound_key({"space-surface", surface_prot.name})}),
             })
         end
 
         add_to_graph("spaceship-engine-surface", compound_key({"space-surface", surface_prot.name}), prereqs, {
-            surface = compound_key({"space-surface", surface_prot.name})
+            surface = compound_key({"space-surface", surface_prot.name}),
         })
     end
 
@@ -3605,7 +3605,7 @@ local function load()
             for _, defense_entity in pairs(get_prototypes(defense_class)) do
                 table.insert(prereqs, {
                     type = "operate-entity-surface",
-                    name = compound_key({defense_entity.name, compound_key({"space-surface", surface_prot.name})})
+                    name = compound_key({defense_entity.name, compound_key({"space-surface", surface_prot.name})}),
                 })
             end
         end
@@ -3613,7 +3613,7 @@ local function load()
         -- Combat robots?
 
         add_to_graph("spaceship-military-surface", compound_key({"space-surface", surface_prot.name}), prereqs, {
-            surface = compound_key({"space-surface", surface_prot.name})
+            surface = compound_key({"space-surface", surface_prot.name}),
         })
     end
 
@@ -3626,20 +3626,20 @@ local function load()
 
         table.insert(prereqs, {
             type = "spaceship-engine-surface",
-            name = compound_key({"space-surface", surface_prot.name})
+            name = compound_key({"space-surface", surface_prot.name}),
         })
         table.insert(prereqs, {
             type = "space-platform",
-            name = compound_key({"space-surface", surface_prot.name})
+            name = compound_key({"space-surface", surface_prot.name}),
         })
         table.insert(prereqs, {
             type = "spaceship-military-surface",
-            name = compound_key({"space-surface", surface_prot.name})
+            name = compound_key({"space-surface", surface_prot.name}),
         })
 
         -- exfret: I needed to add "canonical" here for some of my code to work... sorry I know it's a bit ugly
         add_to_graph("spaceship-surface", compound_key({"canonical", compound_key({"space-surface", surface_prot.name})}), prereqs, {
-            surface = compound_key({"space-surface", surface_prot.name})
+            surface = compound_key({"space-surface", surface_prot.name}),
         })
     end
 
@@ -3653,7 +3653,7 @@ local function load()
         for surface_key, surface in pairs(surfaces) do
             table.insert(prereqs, {
                 type = "spawn-entity-surface",
-                name = compound_key({entity.name, surface_key})
+                name = compound_key({entity.name, surface_key}),
             })
         end
 
@@ -3671,20 +3671,20 @@ local function load()
             if buildable_entities[place_result_key][entity.name] ~= nil then
                 table.insert(prereqs, {
                     type = "build-entity-surface",
-                    name = compound_key({entity.name, surface_key})
+                    name = compound_key({entity.name, surface_key}),
                 })
             end
             if buildable_entities[plant_result_key][entity.name] ~= nil then
                 table.insert(prereqs, {
                     type = "plant-entity-surface",
-                    name = compound_key({entity.name, surface_key})
+                    name = compound_key({entity.name, surface_key}),
                 })
             end
 
             if check_prototype_on_surface(surface, entity) then
                 table.insert(prereqs, {
                     type = "surface",
-                    name = surface_key
+                    name = surface_key,
                 })
             end
 
@@ -3692,7 +3692,7 @@ local function load()
                 if enemy_spawner.captured_spawner_entity == entity.name then
                     table.insert(prereqs, {
                         type = "capture-spawner-surface",
-                        name = compound_key({enemy_spawner.name, surface_key})
+                        name = compound_key({enemy_spawner.name, surface_key}),
                     })
                 end
             end
@@ -3701,7 +3701,7 @@ local function load()
                 for _, capsule in pairs(mtm_lookup(entity_to_capsules, entity.name)) do
                     table.insert(prereqs, {
                         type = "capsule-surface",
-                        name = compound_key({capsule.name, surface_key})
+                        name = compound_key({capsule.name, surface_key}),
                     })
                 end
             end
@@ -3709,7 +3709,7 @@ local function load()
             for _, ammo in pairs(mtm_lookup(entity_to_ammos, entity.name)) do
                 table.insert(prereqs, {
                     type = "item-surface",
-                    name = compound_key({ammo.name, surface_key})
+                    name = compound_key({ammo.name, surface_key}),
                 })
             end
 
@@ -3718,7 +3718,7 @@ local function load()
             -- TODO: Preserve pentapod egg mining from gleba enemies with item randomization when I do that!
 
             add_to_graph("spawn-entity-surface", compound_key({entity.name, surface_key}), prereqs, {
-                surface = surface_key
+                surface = surface_key,
             })
         end
     end
@@ -3748,12 +3748,12 @@ local function load()
         for surface_name, surface in pairs(surfaces) do
             table.insert(prereqs, {
                 type = "spawn-tile-surface",
-                name = build_graph.compound_key({tile.name, surface_name})
+                name = build_graph.compound_key({tile.name, surface_name}),
             })
         end
 
         add_to_graph("spawn-tile", tile.name, prereqs, {
-            tile = tile.name
+            tile = tile.name,
         })
     end
 
@@ -3768,7 +3768,7 @@ local function load()
             if check_prototype_on_surface(surface, tile) then
                 table.insert(prereqs, {
                     type = "surface",
-                    name = surface_key
+                    name = surface_key,
                 })
             end
 
@@ -3791,7 +3791,7 @@ local function load()
                         if starts_with_tiles then
                             table.insert(prereqs, {
                                 type = "send-item-to-orbit",
-                                name = starter_pack.name
+                                name = starter_pack.name,
                             })
                         end
                     end
@@ -3801,13 +3801,13 @@ local function load()
             if buildable_tiles[tile.name] ~= nil then
                 table.insert(prereqs, {
                     type = "build-tile-surface",
-                    name = compound_key({tile.name, surface_key})
+                    name = compound_key({tile.name, surface_key}),
                 })
             end
 
             add_to_graph("spawn-tile-surface", compound_key({tile.name, surface_key}), prereqs, {
                 tile = tile.name,
-                surface = surface_key
+                surface = surface_key,
             })
         end
     end
@@ -3822,7 +3822,7 @@ local function load()
         for surface_key, surface in pairs(surfaces) do
             table.insert(prereqs, {
                 type = "capture-spawner-surface",
-                name = compound_key({enemy_spawner.name, surface_key})
+                name = compound_key({enemy_spawner.name, surface_key}),
             })
         end
     end
@@ -3868,8 +3868,8 @@ local function load()
             type = surface_type,
             name = surface_name,
             remove_caveat = {
-                ["transported"] = true
-            }
+                ["transported"] = true,
+            },
         })
 
         add_to_graph("surface", surface_key, prereqs)
@@ -3886,7 +3886,7 @@ local function load()
             for _, prerequisite in pairs(tech.prerequisites) do
                 table.insert(prereqs, {
                     type = "technology",
-                    name = prerequisite
+                    name = prerequisite,
                 })
             end
         end
@@ -3907,7 +3907,7 @@ local function load()
             if trigger.type == "mine-entity" then
                 table.insert(prereqs, {
                     type = "mine-entity",
-                    name = trigger.entities[1]
+                    name = trigger.entities[1],
                 })
             elseif trigger.type == "craft-item" then
                 -- Account for tabular ItemIDFilters
@@ -3918,12 +3918,12 @@ local function load()
                 end
                 table.insert(prereqs, {
                     type = "craft-material",
-                    name = "item-" .. item_name
+                    name = "item-" .. item_name,
                 })
             elseif trigger.type == "craft-fluid" then
                 table.insert(prereqs, {
                     type = "craft-material",
-                    name = "fluid-" .. trigger.fluid
+                    name = "fluid-" .. trigger.fluid,
                 })
             elseif trigger.type == "send-item-to-orbit" then
                 local item_name = trigger.item
@@ -3932,24 +3932,24 @@ local function load()
                 end
                 table.insert(prereqs, {
                     type = "send-item-to-orbit",
-                    name = item_name
+                    name = item_name,
                 })
             elseif trigger.type == "capture-spawner" then
                 table.insert(prereqs, {
                     type = "spawner-capturability",
-                    name = "canonical"
+                    name = "canonical",
                 })
             elseif trigger.type == "build-entity" then
                 -- TODO: Technically, this can require quality, so we could check that the quality is unlocked too
                 -- TODO: In general, go back and check if anywhere can also depend on quality?
                 table.insert(prereqs, {
                     type = "build-entity",
-                    name = trigger.entity
+                    name = trigger.entity,
                 })
             elseif trigger.type == "create-space-platform" then
                 table.insert(prereqs, {
                     type = "create-space-platform",
-                    name = "canonical"
+                    name = "canonical",
                 })
             end
         end
@@ -3958,7 +3958,7 @@ local function load()
         if tech.hidden then
             table.insert(prereqs, {
                 type = "build-entity-surface-condition-false",
-                name = "canonical"
+                name = "canonical",
             })
         end
 
@@ -3976,15 +3976,15 @@ local function load()
 
             table.insert(prereqs, {
                 type = "surface",
-                name = surface_key
+                name = surface_key,
             })
 
             table.insert(prereqs, {
                 type = "item-space-platform",
                 name = item.name,
                 add_caveat = {
-                    ["transported"] = true
-                }
+                    ["transported"] = true,
+                },
             })
 
             --[[ This would make pre-spaceship space platforms unable to send items from orbit.
@@ -4014,13 +4014,13 @@ local function load()
                 if not collision_mask_util.masks_collide(tile.collision_mask, tile_2.collision_mask) then
                     table.insert(prereqs, {
                         type = "spawn-tile-surface",
-                        name = compound_key({tile_2.name, surface_key})
+                        name = compound_key({tile_2.name, surface_key}),
                     })
                 end
             end
 
             add_to_graph("valid-tile-placement-surface", compound_key({tile.name, surface_key}), prereqs, {
-                surface = surface_key
+                surface = surface_key,
             })
         end
     end
@@ -4077,7 +4077,7 @@ local function load()
                 end
                 table.insert(agnostics_added[agnostic_key].prereqs, {
                     type = node.type,
-                    name = node.name
+                    name = node.name,
                 })
             end
         end
@@ -4232,7 +4232,7 @@ build_graph.ops = {
     ["traveler-surface"] = "OR",
     ["valid-tile-placement-surface"] = "OR",
     ["victory"] = "AND", -- Used during simultaneous randomization to find a shortest path through the game
-    ["void-energy"] = "AND"
+    ["void-energy"] = "AND",
 }
 
 ----------------------------------------------------------------------
@@ -4302,7 +4302,7 @@ function build_graph.add_dependents(graph_param)
                 type = node.type,
                 name = node.name,
                 add_caveat = prereq.add_caveat,
-                remove_caveat = prereq.remove_caveat
+                remove_caveat = prereq.remove_caveat,
             })
         end
     end

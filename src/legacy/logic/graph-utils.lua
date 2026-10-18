@@ -56,7 +56,7 @@ util.create_edge = function (prereq_key, dependent_key, graph)
         key = build_graph.key(prereq_key, dependent_key),
         prereq_key = prereq_key,
         dependent_key = dependent_key,
-        type = util.create_edge_type(graph[prereq_key].type, graph[dependent_key].type)
+        type = util.create_edge_type(graph[prereq_key].type, graph[dependent_key].type),
     }
 end
 

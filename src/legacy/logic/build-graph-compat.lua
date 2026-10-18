@@ -83,14 +83,14 @@ local function load(graph)
         -- TODO: Sense for "weird" mining drills and exclude those
         table.insert(prereqs, {
             type = "operate-entity",
-            name = mining_drill.name
+            name = mining_drill.name,
         })
     end
 
     graph[build_graph.key("mining-drill", "canonical")] = {
         type = "mining-drill",
         name = "canonical",
-        prereqs = prereqs
+        prereqs = prereqs,
     }
 
     build_graph.ops["mining-drill"] = "OR"
@@ -100,7 +100,7 @@ local function load(graph)
 
         require_first(tech_node, {
             type = "mining-drill",
-            name = "canonical"
+            name = "canonical",
         })
     end
 
@@ -120,7 +120,7 @@ local function load(graph)
         if has_crafting_category then
             table.insert(prereqs, {
                 type = "operate-entity",
-                name = machine.name
+                name = machine.name,
             })
         end
     end
@@ -128,7 +128,7 @@ local function load(graph)
     graph[build_graph.key("assembling-machine", "canonical")] = {
         type = "assembling-machine",
         name = "canonical",
-        prereqs = prereqs
+        prereqs = prereqs,
     }
 
     build_graph.ops["assembling-machine"] = "OR"
@@ -139,7 +139,7 @@ local function load(graph)
 
             require_first(tech_node, {
                 type = "assembling-machine",
-                name = "canonical"
+                name = "canonical",
             })
         end
     end
@@ -151,21 +151,21 @@ local function load(graph)
     -- Just consider submachine gun and vehicle guns for now
     table.insert(prereqs, {
         type = "item",
-        name = "submachine-gun"
+        name = "submachine-gun",
     })
     table.insert(prereqs, {
         type = "operate-entity",
-        name = "car"
+        name = "car",
     })
     table.insert(prereqs, {
         type = "operate-entity",
-        name = "tank"
+        name = "tank",
     })
 
     graph[build_graph.key("starter-gun", "canonical")] = {
         type = "starter-gun",
         name = "canonical",
-        prereqs = prereqs
+        prereqs = prereqs,
     }
 
     build_graph.ops["starter-gun"] = "OR"
@@ -177,7 +177,7 @@ local function load(graph)
         if ammo.ammo_category == "bullet" then
             table.insert(prereqs, {
                 type = "item",
-                name = ammo.name
+                name = ammo.name,
             })
         end
     end
@@ -185,7 +185,7 @@ local function load(graph)
     graph[build_graph.key("starter-gun-ammo", "canonical")] = {
         type = "starter-gun-ammo",
         name = "canonical",
-        prereqs = prereqs
+        prereqs = prereqs,
     }
 
     build_graph.ops["starter-gun-ammo"] = "OR"
@@ -196,36 +196,36 @@ local function load(graph)
 
             require_first(tech_node, {
                 type = "operate-entity",
-                name = "gun-turret"
+                name = "gun-turret",
             })
 
             require_first(tech_node, {
                 type = "starter-gun",
-                name = "canonical"
+                name = "canonical",
             })
 
             require_first(tech_node, {
                 type = "starter-gun-ammo",
-                name = "canonical"
+                name = "canonical",
             })
         end
     end
 
     -- Inserter node: inserters available before any non-automation tech
-    
+
     prereqs = {}
 
     for _, inserter in pairs(data.raw.inserter) do
         table.insert(prereqs, {
             type = "operate-entity",
-            name = inserter.name
+            name = inserter.name,
         })
     end
 
     graph[build_graph.key("inserter", "canonical")] = {
         type = "inserter",
         name = "canonical",
-        prereqs = prereqs
+        prereqs = prereqs,
     }
 
     build_graph.ops["inserter"] = "OR"
@@ -236,7 +236,7 @@ local function load(graph)
 
             require_first(tech_node, {
                 type = "inserter",
-                name = "canonical"
+                name = "canonical",
             })
         end
     end
@@ -250,14 +250,14 @@ local function load(graph)
     for _, belt in pairs(data.raw["transport-belt"]) do
         table.insert(prereqs, {
             type = "operate-entity",
-            name = belt.name
+            name = belt.name,
         })
     end
 
     graph[build_graph.key("transport-belt", "canonical")] = {
         type = "transport-belt",
         name = "canonical",
-        prereqs = prereqs
+        prereqs = prereqs,
     }
 
     build_graph.ops["transport-belt"] = "OR"
@@ -268,7 +268,7 @@ local function load(graph)
 
             require_first(tech_node, {
                 type = "transport-belt",
-                name = "canonical"
+                name = "canonical",
             })
         end
     end
@@ -280,14 +280,14 @@ local function load(graph)
     for _, belt in pairs(data.raw["underground-belt"]) do
         table.insert(prereqs, {
             type = "operate-entity",
-            name = belt.name
+            name = belt.name,
         })
     end
 
     graph[build_graph.key("underground-belt", "canonical")] = {
         type = "underground-belt",
         name = "canonical",
-        prereqs = prereqs
+        prereqs = prereqs,
     }
 
     build_graph.ops["underground-belt"] = "OR"
@@ -298,7 +298,7 @@ local function load(graph)
 
             require_first(tech_node, {
                 type = "underground-belt",
-                name = "canonical"
+                name = "canonical",
             })
         end
     end
@@ -308,14 +308,14 @@ local function load(graph)
     for _, belt in pairs(data.raw["splitter"]) do
         table.insert(prereqs, {
             type = "operate-entity",
-            name = belt.name
+            name = belt.name,
         })
     end
 
     graph[build_graph.key("splitter", "canonical")] = {
         type = "splitter",
         name = "canonical",
-        prereqs = prereqs
+        prereqs = prereqs,
     }
 
     build_graph.ops["splitter"] = "OR"
@@ -326,7 +326,7 @@ local function load(graph)
 
             require_first(tech_node, {
                 type = "splitter",
-                name = "canonical"
+                name = "canonical",
             })
         end
     end
@@ -338,14 +338,14 @@ local function load(graph)
     for _, tool in pairs(data.raw["repair-tool"]) do
         table.insert(prereqs, {
             type = "item",
-            name = tool.name
+            name = tool.name,
         })
     end
 
     graph[build_graph.key("repair-pack", "canonical")] = {
         type = "repair-pack",
         name = "canonical",
-        prereqs = prereqs
+        prereqs = prereqs,
     }
 
     build_graph.ops["repair-pack"] = "OR"
@@ -356,7 +356,7 @@ local function load(graph)
 
             require_first(tech_node, {
                 type = "repair-pack",
-                name = "canonical"
+                name = "canonical",
             })
         end
     end
@@ -369,14 +369,14 @@ local function load(graph)
     for _, container in pairs(data.raw.container) do
         table.insert(prereqs, {
             type = "operate-entity",
-            name = container.name
+            name = container.name,
         })
     end
 
     graph[build_graph.key("storage", "canonical")] = {
         type = "storage",
         name = "canonical",
-        prereqs = prereqs
+        prereqs = prereqs,
     }
 
     build_graph.ops["storage"] = "OR"
@@ -387,7 +387,7 @@ local function load(graph)
 
             require_first(tech_node, {
                 type = "storage",
-                name = "canonical"
+                name = "canonical",
             })
         end
     end
@@ -413,7 +413,7 @@ local function load(graph)
             if has_rocket_category then
                 table.insert(prereqs, {
                     type = "operate-entity",
-                    name = turret.name
+                    name = turret.name,
                 })
             end
         end
@@ -421,7 +421,7 @@ local function load(graph)
         graph[build_graph.key("rocket-turret", "canonical")] = {
             type = "rocket-turret",
             name = "canonical",
-            prereqs = prereqs
+            prereqs = prereqs,
         }
 
         build_graph.ops["rocket-turret"] = "OR"
@@ -434,7 +434,7 @@ local function load(graph)
             if ammo.ammo_category == "rocket" then
                 table.insert(prereqs, {
                     type = "item",
-                    name = ammo.name
+                    name = ammo.name,
                 })
             end
         end
@@ -442,7 +442,7 @@ local function load(graph)
         graph[build_graph.key("rocket-ammo", "canonical")] = {
             type = "rocket-ammo",
             name = "canonical",
-            prereqs = prereqs
+            prereqs = prereqs,
         }
 
         build_graph.ops["rocket-ammo"] = "OR"
@@ -464,12 +464,12 @@ local function load(graph)
                 if conn_node ~= nil then
                     require_first(conn_node, {
                         type = "rocket-turret",
-                        name = "canonical"
+                        name = "canonical",
                     })
 
                     require_first(conn_node, {
                         type = "rocket-ammo",
-                        name = "canonical"
+                        name = "canonical",
                     })
                 end
             end
@@ -486,14 +486,14 @@ local function load(graph)
     for _, bot in pairs(data.raw["construction-robot"]) do
         table.insert(prereqs, {
             type = "operate-entity",
-            name = bot.name
+            name = bot.name,
         })
     end
 
     graph[build_graph.key("construction-robot", "canonical")] = {
         type = "construction-robot",
         name = "canonical",
-        prereqs = prereqs
+        prereqs = prereqs,
     }
 
     build_graph.ops["construction-robot"] = "OR"
@@ -523,7 +523,7 @@ local function load(graph)
 
             require_first(tech_node, {
                 type = "construction-robot",
-                name = "canonical"
+                name = "canonical",
             })
         end
     end
@@ -533,14 +533,14 @@ local function load(graph)
     for _, roboport in pairs(data.raw["roboport"]) do
         table.insert(prereqs, {
             type = "operate-entity",
-            name = roboport.name
+            name = roboport.name,
         })
     end
 
     graph[build_graph.key("roboport", "canonical")] = {
         type = "roboport",
         name = "canonical",
-        prereqs = prereqs
+        prereqs = prereqs,
     }
 
     build_graph.ops["roboport"] = "OR"
@@ -570,7 +570,7 @@ local function load(graph)
 
             require_first(tech_node, {
                 type = "roboport",
-                name = "canonical"
+                name = "canonical",
             })
         end
     end
@@ -582,14 +582,14 @@ local function load(graph)
     for _, pump in pairs(data.raw.pump) do
         table.insert(prereqs, {
             type = "operate-entity",
-            name = pump.name
+            name = pump.name,
         })
     end
 
     graph[build_graph.key("pump", "canonical")] = {
         type = "pump",
         name = "canonical",
-        prereqs = prereqs
+        prereqs = prereqs,
     }
 
     build_graph.ops["pump"] = "OR"
@@ -614,7 +614,7 @@ local function load(graph)
 
             require_first(tech_node, {
                 type = "pump",
-                name = "canonical"
+                name = "canonical",
             })
         end
     end

@@ -97,7 +97,7 @@ end
 -- Most of these are for algorithm debugging/analysis
 path.get_empty_stats = function ()
     return { chache_hits = 0, removed_node_hits = 0, max_depth = 0, loop_hits = 0, nodes_checked = 0, nodes_evaluated = 0,
-    and_nodes_evaluated = 0, or_nodes_evaluated = 0, and_failures = 0, or_failures = 0, and_successes = 0, or_successes = 0 }
+    and_nodes_evaluated = 0, or_nodes_evaluated = 0, and_failures = 0, or_failures = 0, and_successes = 0, or_successes = 0, }
 end
 
 -- Fast median runtime, but horrible time complexity O(n!) showcased when the algorithm hits a local minimum.
