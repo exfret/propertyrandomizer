@@ -1020,6 +1020,113 @@ test("a pipe connection takes its whole tile, and a corner tile only offers its 
     assert(#pipe_conns.get_available_pipe_connections(machine, true) == 7, "ignoring the energy source frees its tile")
 end)
 
+-- A drill's added fluid box connection and the tile its pipe goes on
+local function drill_connection(drill)
+    local box = fluid_ports.drill_box(drill, "input")
+    assert(box ~= nil and #box.pipe_connections == 1, "the drill gets a box with one connection")
+    local connection = box.pipe_connections[1]
+    local x, y = fluid_ports.connection_target(connection)
+    return connection, x, y
+end
+
+-- Whether a point is on the tile around (x, y)
+local function on_tile(x, y, point_x, point_y)
+    return math.abs(point_x - x) <= 0.5 and math.abs(point_y - y) <= 0.5
+end
+
+test("a burner drill's added fluid input faces out of the drill, away from the tile it puts items on", function()
+    -- Burner geometry from base/prototypes/entity/mining-drill.lua in Factorio 2.1 (a 2x2 drill)
+    local drill = {
+        type = "mining-drill",
+        name = "burner",
+        collision_box = { { -0.7, -0.7 }, { 0.7, 0.7 } },
+        vector_to_place_result = { -0.35, -1.3 },
+    }
+    local connection, x, y = drill_connection(drill)
+    -- Seed 65410's bug: {-0.5, 0.5} facing north, whose pipe would have gone on the drill's own top left tile
+    assert(math.abs(x) > 0.7 or math.abs(y) > 0.7, "the pipe goes outside the drill")
+    assert(not on_tile(x, y, -0.35, -1.3), "the pipe leaves the item tile free")
+    assert(connection.direction == defines.direction.south and connection.position[1] == 0.5 and connection.position[2] == 0.5, "the bottom right tile, facing south")
+    assert(connection.flow_direction == "input")
+end)
+
+test("drill fluid boxes face out of drills of every size and stay off the side items come out of", function()
+    local sides = {
+        { name = "north", x = 0, y = -1 },
+        { name = "south", x = 0, y = 1 },
+        { name = "west", x = -1, y = 0 },
+        { name = "east", x = 1, y = 0 },
+    }
+    for width = 1, 6 do
+        for height = 1, 6 do
+            local half_x = width / 2 - 0.3
+            local half_y = height / 2 - 0.3
+            for _, side in pairs(sides) do
+                -- Just past the drill's edge, a little off its middle like the burner drill's
+                local drop_x = side.x * (width / 2 + 0.3) + side.y * -0.35
+                local drop_y = side.y * (height / 2 + 0.3) + side.x * -0.35
+                local drill = {
+                    type = "mining-drill",
+                    name = width .. "x" .. height .. "-" .. side.name,
+                    collision_box = { { -half_x, -half_y }, { half_x, half_y } },
+                    vector_to_place_result = { drop_x, drop_y },
+                }
+                local _, x, y = drill_connection(drill)
+                local where = drill.name .. ": pipe at {" .. x .. ", " .. y .. "}"
+                assert(math.abs(x) > half_x or math.abs(y) > half_y, where .. " is inside the drill")
+                assert(math.abs(x) < half_x + 1 and math.abs(y) < half_y + 1, where .. " isn't next to the drill")
+                assert(not on_tile(x, y, drop_x, drop_y), where .. " is on the item tile")
+                -- mining_drill_offsets turns items at most 45 degrees from where they come out, so a tile wholly on the other side of the middle stays free (its corners have the largest dot products)
+                -- Only a drill one tile across has no such tile for items coming out of its side
+                if side.y ~= 0 or width >= 2 then
+                    for _, corner_x in pairs({ x - 0.5, x + 0.5 }) do
+                        for _, corner_y in pairs({ y - 0.5, y + 0.5 }) do
+                            assert(corner_x * side.x + corner_y * side.y <= 0, where .. " is on the side items come out of")
+                        end
+                    end
+                end
+            end
+        end
+    end
+end)
+
+test("a drill's added fluid box keeps off its own connections' tiles, and a drill with no free tile gets none", function()
+    -- Pumpjack geometry from base/prototypes/entity/mining-drill.lua in Factorio 2.1: a 3x3 drill with an output box at {1, -1} facing north, and no items
+    local pumpjack = {
+        type = "mining-drill",
+        name = "pumpjack",
+        collision_box = { { -1.2, -1.2 }, { 1.2, 1.2 } },
+        vector_to_place_result = { 0, 0 },
+        output_fluid_box = {
+            production_type = "output",
+            pipe_connections = {
+                {
+                    direction = defines.direction.north,
+                    positions = { { 1, -1 }, { 1, 1 }, { -1, 1 }, { -1, -1 } },
+                    flow_direction = "output",
+                },
+            },
+        },
+    }
+    local connection, x, y = drill_connection(pumpjack)
+    assert(math.abs(x) > 1.2 or math.abs(y) > 1.2, "the pipe goes outside the pumpjack")
+    assert(not (connection.position[1] == 1 and connection.position[2] == -1), "the output's tile stays the output's")
+
+    local full = {
+        type = "mining-drill",
+        name = "full",
+        collision_box = { { -0.2, -0.2 }, { 0.2, 0.2 } },
+        vector_to_place_result = { 0, -0.7 },
+        output_fluid_box = {
+            production_type = "output",
+            pipe_connections = {
+                { direction = defines.direction.south, position = { 0, 0 } },
+            },
+        },
+    }
+    assert(fluid_ports.drill_box(full, "input") == nil, "a 1x1 drill with its tile taken gets no box")
+end)
+
 test("crafting machine ports go unseen until used: one connection per box, drawn only when connected, off without a fluid recipe", function()
     -- A 3x3 machine whose one input box connects on three tiles, the first through an underground connection
     local function machine(class, name)

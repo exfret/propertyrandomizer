@@ -253,10 +253,42 @@ local function resource_needs(resource)
     return needs
 end
 
--- A fluid box for a mining drill at a free pipe connection point, or nil if there's none
-local function drill_box(drill, production_type)
-    local free = pipe_conns.get_available_pipe_connections(drill)
-    if #free == 0 then
+-- The middle of the tile a pipe connection's pipe goes on: the next tile out from the connection's own tile, the way it faces (types/PipeConnectionDefinition.html: position is on the entity, direction is where it points; base/prototypes/entity/mining-drill.lua gives the 3x3 electric mining drill {-1, 0} facing west)
+fluid_ports.connection_target = function(connection)
+    local x = connection.position.x or connection.position[1]
+    local y = connection.position.y or connection.position[2]
+    if connection.direction == defines.direction.north then
+        y = y - 1
+    elseif connection.direction == defines.direction.south then
+        y = y + 1
+    elseif connection.direction == defines.direction.east then
+        x = x + 1
+    elseif connection.direction == defines.direction.west then
+        x = x - 1
+    end
+    return x, y
+end
+
+-- A fluid box for a mining drill at a free pipe connection point (see pipe_conns.get_available_pipe_connections), or nil if there's none
+-- Its pipe never takes the tile the drill puts items on, since a belt or chest has to go there, and it goes on the side farthest from it (the smallest dot product with vector_to_place_result)
+-- That side also stays clear when mining_drill_offsets moves the items later, since it turns their direction at most 45 degrees either way (src/randomizations/misc/offsets.lua)
+-- A drill that puts out no items (no vector, or {0, 0} like the pumpjack) takes its first free point
+fluid_ports.drill_box = function(drill, production_type)
+    local drop = drill.vector_to_place_result or {}
+    local drop_x = drop.x or drop[1] or 0
+    local drop_y = drop.y or drop[2] or 0
+    local chosen
+    local chosen_score
+    for _, point in pairs(pipe_conns.get_available_pipe_connections(drill)) do
+        local x, y = fluid_ports.connection_target(point)
+        local on_drop = math.abs(x - drop_x) <= 0.5 and math.abs(y - drop_y) <= 0.5
+        local score = x * drop_x + y * drop_y
+        if not on_drop and (chosen == nil or score < chosen_score) then
+            chosen = point
+            chosen_score = score
+        end
+    end
+    if chosen == nil then
         return nil
     end
     return {
@@ -265,17 +297,18 @@ local function drill_box(drill, production_type)
         pipe_connections = {
             {
                 flow_direction = production_type,
-                direction = free[1].direction,
-                position = free[1].position,
+                direction = chosen.direction,
+                position = chosen.position,
             },
         },
     }
 end
+local drill_box = fluid_ports.drill_box
 
 -- Makes every mining drill able to put out what the resources of its categories give: an output fluid box for fluid results, a place for item results (vector_to_place_result, which is {0, 0} on drills like pumpjacks that only put out fluids), and an input fluid box for a required fluid
 -- With both_forms, every drill gets the output box (where a pipe connection point is free) and the place for items whatever its resources give: with items and fluids trading positions a pumpjack drops items and an electric mining drill fills a pipe (user, 2026-09-29), and prefixes.lua does this before the logic looks at drills (src/prototypes/lookup/2-simple/mining.lua)
 -- A drill without vector_to_place_result halts on an item result (prototypes/MiningDrillPrototype.html)
--- prefixes.lua already gives every drill an input fluid box
+-- prefixes.lua already gives every drill with a free point an input fluid box
 -- Returns how many drills changed
 fluid_ports.fit_mining_drills = function(both_forms)
     local num_changed = 0

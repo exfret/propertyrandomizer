@@ -178,22 +178,12 @@ for _, tech in pairs(data.raw.technology) do
     end
 end
 
--- Add input fluid boxes to all mining drills that don't already have them
-
+-- Add input fluid boxes to all mining drills that don't already have them, so any drill can mine a resource needing a fluid
+-- The logic counts a drill with an input box as able to (src/prototypes/lookup/2-simple/mining.lua), so its pipe connection has to face out of the drill and leave the tile it puts items on free (fluid_ports.drill_box)
+-- A drill with no free point gets none and isn't counted
 for _, drill in pairs(data.raw["mining-drill"]) do
     if drill.input_fluid_box == nil then
-        pipe_conns.add_dummy_pipe_conns(drill, {"input_fluid_box", "output_fluid_box"})
-        local pipe_conn_to_use = drill.dummy_pipe_conns[1]
-        pipe_conn_to_use.flow_direction = "input"
-
-        drill.input_fluid_box = {
-            volume = 200,
-            pipe_connections = {pipe_conn_to_use},
-            production_type = "input",
-        }
-
-        -- Delete dummy fluid boxes
-        drill.dummy_pipe_conns = nil
+        drill.input_fluid_box = fluid_ports.drill_box(drill, "input")
     else
         -- Make sure drills don't have input fluid box filters
         drill.input_fluid_box.filter = nil
