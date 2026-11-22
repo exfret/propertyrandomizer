@@ -22,6 +22,8 @@ Date: ?
     - (Unified preview) Mining fluid randomization was not previously working on non-uranium ores
     - Item randomization reflection of ammo creation was not properly modeled
     - Fluid box connections no longer share a corner tile facing different ways (the game only drew one of them in alt mode)
+    - Rocket parts could show up as ingredients in recipes
+    - Fix to offsets of input pipe connections, which could previously be inside machines
 ---------------------------------------------------------------------------------------------------
 Version: 0.5.6
 Date: 2026.09.28

@@ -12,4 +12,6 @@ CURRENTLY ON:
     * Check ways to integrate new logic niceties into old randomizations (like isolatability)
     * More randomized recipes?
 
+ * NOTE: Selection lists in explorer don't show everythin without that special interface setting! Fix!
+
  * Maybe the work in progress described in wip.txt
