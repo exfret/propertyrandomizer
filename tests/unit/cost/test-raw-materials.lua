@@ -1,6 +1,6 @@
 -- Plain-Lua regression tests for the recipe-ingredients blacklist concepts in src/prototypes/data-utils.lua (not loaded by the mod)
 -- Run from the mod root: lua tests/unit/cost/test-raw-materials.lua
--- src/compat/vanilla.lua keeps resource materials (dutils.resource_materials) and round trips (dutils.round_trips) out of ingredient randomization
+-- src/compat/vanilla.lua keeps resource materials (dutils.resource_materials) and round trips (dutils.round_trips) out of ingredient randomization, and never adds what rocket silos craft (dutils.rocket_silo_results) as an ingredient
 
 -- Stand-ins for the Factorio environment
 defines = {
@@ -172,6 +172,35 @@ test("catalysts don't count, so a recipe that only enriches its catalyst isn't a
     assert(not round_trips.recipes["enrichment"])
     assert(round_trips.recipes["forward"] and round_trips.recipes["backward"])
     assert(round_trips.materials["item-tool"] == nil)
+end)
+
+-- 0.5.6's old-logic recipe randomization gave rocket parts to recipes like the atomic bomb
+test("what rocket silos craft goes into the rocket: their fixed recipes' results and any recipe in their categories", function()
+    data.raw["rocket-silo"] = {
+        -- As vanilla's (__base__/prototypes/entity/entities.lua): a fixed recipe, whose category is the silo's
+        ["fixed-silo"] = { type = "rocket-silo", name = "fixed-silo", crafting_categories = { "rocket-building" }, fixed_recipe = "rocket-part" },
+        ["open-silo"] = { type = "rocket-silo", name = "open-silo", crafting_categories = { "rocket-assembly" } },
+        -- A fixed recipe outside the silo's categories still counts
+        ["odd-silo"] = { type = "rocket-silo", name = "odd-silo", crafting_categories = {}, fixed_recipe = "probe" },
+    }
+    add_recipe("rocket-part", { item("circuit", 10) }, { item("rocket-part") }, { "rocket-building" })
+    add_recipe("hull", { item("plate") }, { item("hull"), fluid("exhaust") }, { "rocket-assembly" })
+    add_recipe("probe", { item("circuit") }, { item("probe") }, { "crafting" })
+    -- Recipes only other machines make aren't silo results
+    add_recipe("circuit", { item("plate") }, { item("circuit") })
+
+    local results = dutils.rocket_silo_results()
+    assert(results["item-rocket-part"] ~= nil and results["item-rocket-part"].type == "item" and results["item-rocket-part"].name == "rocket-part")
+    assert(results["item-hull"] ~= nil)
+    assert(results["fluid-exhaust"] ~= nil and results["fluid-exhaust"].type == "fluid")
+    assert(results["item-probe"] ~= nil)
+    assert(results["item-circuit"] == nil)
+    assert(count(results) == 4)
+end)
+
+test("without rocket silos nothing is a silo result", function()
+    add_recipe("circuit", { item("plate") }, { item("circuit") })
+    assert(count(dutils.rocket_silo_results()) == 0)
 end)
 
 print(num_passed .. " tests passed")

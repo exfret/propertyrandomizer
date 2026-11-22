@@ -37,8 +37,12 @@ for class, _ in pairs(defines.prototypes.item) do
         end
     end
 end
--- TODO: Do in more automatic way than hardcoding
-randomization_info.options.first_pass.blacklist[key("item", "rocket-part")] = true
+-- What rocket silos craft (rocket parts) goes straight into the rocket, so there's no item to move
+for _, material in pairs(dutils.rocket_silo_results()) do
+    if material.type == "item" then
+        randomization_info.options.first_pass.blacklist[key("item", material.name)] = true
+    end
+end
 -- Also do the rocket launch products (this is in particular for py, where the mechanics system would trip up otherwise)
 for class, _ in pairs(defines.prototypes.item) do
     if data.raw[class] ~= nil then
@@ -142,6 +146,12 @@ for _, fluid_name in pairs(fluid_ports.fluids_crafters_cannot_take()) do
     log("Ingredient no crafting machine can take: " .. fluid_name)
     ingredient_lists.blacklisted_pre[key("fluid", fluid_name)] = true
     ingredient_lists.kept_pre[key("fluid", fluid_name)] = nil
+end
+-- Also never a new ingredient: what rocket silos craft, which goes straight into the rocket (rocket parts; old-logic recipe randomization in 0.5.6 gave them to recipes like the atomic bomb)
+for _, material in pairs(dutils.rocket_silo_results()) do
+    log("Rocket silo result, never a new ingredient: " .. material.name)
+    ingredient_lists.blacklisted_pre[key(material.type, material.name)] = true
+    ingredient_lists.kept_pre[key(material.type, material.name)] = nil
 end
 
 unified_options("recipe-category").blacklisted_dep = {}

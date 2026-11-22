@@ -32,9 +32,14 @@ randomizations.item_new = function(id)
         local try_succeeded = true
 
         local dont_randomize_item = {
-            ["rocket-part"] = true,
             ["spoilage"] = true,
         }
+        -- What rocket silos craft (rocket parts) goes straight into the rocket, so there's no item to move
+        for _, material in pairs(dutils.rocket_silo_results()) do
+            if material.type == "item" then
+                dont_randomize_item[material.name] = true
+            end
+        end
 
         items = {}
         for item_class, _ in pairs(defines.prototypes.item) do

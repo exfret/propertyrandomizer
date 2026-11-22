@@ -240,6 +240,42 @@ dutils.resource_materials = function()
     return materials
 end
 
+-- What rocket silos craft: a silo's crafts go straight into the rocket it builds (RocketSiloPrototype.rocket_parts_required counts crafts), so their results (rocket parts) never exist for anything to use
+-- Counts a silo's fixed_recipe and every recipe in its crafting_categories
+-- As {type, name} keyed by "type-name"
+dutils.rocket_silo_results = function()
+    local fixed_recipes = {}
+    local categories = {}
+    for _, silo in pairs(dutils.prots("rocket-silo")) do
+        if silo.fixed_recipe ~= nil then
+            fixed_recipes[silo.fixed_recipe] = true
+        end
+        for _, cat in pairs(silo.crafting_categories or {}) do
+            categories[cat] = true
+        end
+    end
+    local materials = {}
+    for recipe_name, recipe in pairs(dutils.prots("recipe")) do
+        local in_silo = fixed_recipes[recipe_name] == true
+        for _, cat in pairs(recipe.categories or { recipe.category or "crafting" }) do
+            if categories[cat] ~= nil then
+                in_silo = true
+            end
+        end
+        if in_silo then
+            for _, result in pairs(recipe.results or {}) do
+                if result.type == "item" or result.type == "fluid" then
+                    materials[result.type .. "-" .. result.name] = {
+                        type = result.type,
+                        name = result.name,
+                    }
+                end
+            end
+        end
+    end
+    return materials
+end
+
 local function is_recycling_recipe(recipe)
     for _, cat in pairs(recipe.categories or { recipe.category or "crafting" }) do
         if cat == "recycling" then
