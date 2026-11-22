@@ -616,16 +616,25 @@ randomizations.item_stack_sizes = function(id)
     end
 end
 
--- TODO: Don't hardcode this?
-local rocket_lift_weight = 1000000
+-- How many of an item fit on one rocket; nil means weightless (no limit)
+local rocket_capacity = function(weight, rocket_lift_weight)
+    if weight <= 0 then
+        return nil
+    end
+    -- The epsilon keeps float noise (2.9999999 for 3) from dropping a whole item
+    return math.floor(rocket_lift_weight / weight + 1e-9)
+end
 
 -- New
 randomizations.item_weights = function(id)
+    local rocket_lift_weight = data.raw["utility-constants"].default.default_rocket_lift_weight
+
     for item_class, _ in pairs(categories.normal_item_classes) do
         if data.raw[item_class] ~= nil then
             for _, item in pairs(data.raw[item_class]) do
                 if item.subgroup == nil or categories.special_item_subgroups[item.subgroup] == nil and item.weight ~= nil then
                     local key = rng.key({ id = id, property = item })
+                    local old_capacity = rocket_capacity(item.weight, rocket_lift_weight)
 
                     local weight_factor = randomize{
                         key = key,
@@ -634,7 +643,17 @@ randomizations.item_weights = function(id)
                     }
                     item.weight = math.min(item.weight / weight_factor, rocket_lift_weight)
 
-                    locale_utils.create_localised_description(item, 1 / weight_factor, id, { flipped = false })
+                    -- Describe the change in rocket capacity, not in weight
+                    local new_capacity = rocket_capacity(item.weight, rocket_lift_weight)
+                    if old_capacity == 0 then
+                        locale_utils.create_localised_description(item, 1, id, { note = { "propertyrandomizer-tooltip.item_weights_now_launchable" } })
+                    else
+                        local capacity_factor = 1
+                        if old_capacity ~= nil then
+                            capacity_factor = new_capacity / old_capacity
+                        end
+                        locale_utils.create_localised_description(item, capacity_factor, id)
+                    end
                 end
             end
         end

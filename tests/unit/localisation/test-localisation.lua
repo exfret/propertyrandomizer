@@ -48,6 +48,14 @@ for index = 1, 40 do
 end
 validate(prototype.localised_description)
 
+-- A note replaces the percentage and the property name.
+local noted = {type = "fixture", name = "noted", localised_description = "Original description"}
+locale.create_localised_description(noted, 1, "fixture", {note = text.get("fixture.note")})
+validate(noted.localised_description)
+local noted_parts = noted.localised_description
+assert(noted_parts[#noted_parts - 1][1] == "fixture.note", "the note takes the property name's place")
+assert(not string.find(noted_parts[#noted_parts - 2], "%%"), "a note has no percentage")
+
 local invalid = customization.parse("ON:unknown_randomization;PARAM:belt_speed.range=invalid")
 assert(#invalid.warnings == 2 and #invalid.localised_warnings == 2)
 for _, warning in pairs(invalid.localised_warnings) do validate(warning) end

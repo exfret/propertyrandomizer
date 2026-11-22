@@ -324,6 +324,11 @@ function locale_utils.create_localised_description(prototype, factor, id, extra_
     local inner_localised_description = locale_utils.find_localised_description(prototype, {with_newline = true})
     local percentage = locale_utils.create_tooltip(factor, {flipped = flipped, round_more = round_more, mul_std = mul_std})
     local description = {"propertyrandomizer-tooltip." .. id}
+    -- A note replaces the percentage line for a change no percentage can express, in the best-change color
+    if extra_params.note ~= nil then
+        percentage = "[color=" .. color_to_string(colors.cyan) .. "]"
+        description = extra_params.note
+    end
     local addon_text
     if type(addons) == "table" then
         addon_text = {"", addons, "[/color]"}
