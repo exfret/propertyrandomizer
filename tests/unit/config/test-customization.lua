@@ -74,6 +74,12 @@ local invalid = {
     "PARAM:" .. id .. "=small",
     "PARAM:spoil_spawn.variance=small",
     "PARAM:items.variance=small",
+    "PARAM:items.unlock_percent=75",
+    "PARAM:items.item_retries=0",
+    "PARAM:recipe_unlocks.unlock_percent=150",
+    "PARAM:technology_prerequisites.shuffle_passes=0",
+    "PARAM:recipe_ingredients.science_only=all",
+    "PARAM:recipe_ingredients.item_retries=inherit",
     "PARAM:map_colors.variance=small",
     "PARAM:fluid_box_locations.range=small",
     "UNKNOWN:" .. id,
@@ -120,4 +126,41 @@ for _, ordered in pairs(randomizations_to_perform) do
     end
 end
 assert(toggles[id] == true and toggles.inserter_speed == false, "compiled startup overrides must control scheduling")
+
+local graph_overrides = table.concat({
+    "OFF:items",
+    "PARAM:items.item_percent=12.5",
+    "PARAM:items.item_retries=13",
+    "ON:recipe_ingredients",
+    "PARAM:recipe_ingredients.science_only=on",
+    "ON:recipe_unlocks",
+    "PARAM:recipe_unlocks.unlock_percent=35",
+    "ON:technology_prerequisites",
+    "PARAM:technology_prerequisites.shuffle_passes=3",
+}, ";")
+local state = customization.parse(graph_overrides)
+assert(#state.warnings == 0)
+assert(customization.serialize(state) == graph_overrides)
+assert(resolve(graph_overrides .. ";PARAM:items.item_percent=inherit", "items").item_percent == nil)
+assert(resolve(graph_overrides .. ";INHERIT:items", "items").enabled == nil)
+settings.startup["propertyrandomizer-item"].value = true
+settings.startup["propertyrandomizer-overrides"].value = graph_overrides
+dofile("src/config/init.lua")
+assert(config.graph.item == nil and config.item_new_num_retries == 13 and config.item_percent_randomized == 0.125)
+assert(config.graph.recipe and config.legacy_science_only)
+assert(config.only_randomize_science_recipes == nil, "a pass's custom recipe scope must not affect unrelated costs")
+assert(config.graph.recipe_tech_unlock and config.recipe_unlock_percent == 35)
+assert(config.graph.technology and config.technology_shuffle_passes == 3)
+
+settings.startup["propertyrandomizer-overrides"].value = "PARAM:recipe_unlocks.unlock_percent=0"
+dofile("src/config/init.lua")
+assert(config.graph.recipe_tech_unlock == nil and config.recipe_unlock_percent == 0, "a parameter alone cannot enable a pass")
+assert(config.graph.item and config.technology_shuffle_passes == 5)
+
+log = function() end
+settings.startup["propertyrandomizer-unified-preview"].value = true
+settings.startup["propertyrandomizer-overrides"].value = graph_overrides
+package.loaded["src/config/feature-flags"] = nil
+dofile("src/config/init.lua")
+assert(next(config.graph) == nil and config.only_randomize_science_recipes == nil, "preview wins over all old graph overrides")
 print("ok - customization inheritance, validation, derived groups and startup-setting bridge")

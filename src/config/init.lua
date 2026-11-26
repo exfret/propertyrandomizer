@@ -3,6 +3,7 @@ local localised_text = require("src/localisation/localised-text")
 local features = require("src/config/feature-flags")
 local spec = require("src/config/spec")
 local customization = require("src/config/customization")
+local legacy_tuning = require("src/config/legacy-graph-tuning")
 
 config = {}
 
@@ -34,24 +35,30 @@ end
 -- Whether every logic build is made twice, full and reduced, and compared (src/logic/analysis/reduction-check.lua)
 config.test_reductions = settings.startup["propertyrandomizer-test-reductions"].value
 
+config.customization = customization.parse(settings.startup["propertyrandomizer-overrides"].value)
+local function graph_option(id, field)
+    local override = (config.customization.randomizations[id] or {})[field]
+    if override ~= nil then return override end
+    local inherited = legacy_tuning.inherited(id, field, settings.startup)
+    return inherited
+end
+
 config.graph = {}
-if settings.startup["propertyrandomizer-technology"].value then
-    config.graph.technology = true
+for id, target in pairs(legacy_tuning.targets) do
+    if graph_option(id, "enabled") then
+        -- Pass keys follow their startup setting names (recipe-tech-unlock becomes recipe_tech_unlock).
+        local setting_suffix = string.match(target.setting, "^propertyrandomizer%-(.+)$")
+        config.graph[string.gsub(setting_suffix, "-", "_")] = true
+    end
 end
-if settings.startup["propertyrandomizer-recipe"].value then
-    config.graph.recipe = true
-end
+config.technology_shuffle_passes = tonumber(graph_option("technology_prerequisites", "shuffle_passes"))
+config.recipe_unlock_percent = tonumber(graph_option("recipe_unlocks", "unlock_percent"))
+config.legacy_science_only = graph_option("recipe_ingredients", "science_only") == "on"
 if settings.startup["propertyrandomizer-recipe-science-pack"].value then
     config.only_randomize_science_recipes = true
 end
-if settings.startup["propertyrandomizer-recipe-tech-unlock"].value then
-    config.graph.recipe_tech_unlock = true
-end
 if settings.startup["propertyrandomizer-recipe-tech-unlock-duplicates"].value then
     config.duplicate_recipe_tech_unlocks = true
-end
-if settings.startup["propertyrandomizer-item"].value then
-    config.graph.item = true
 end
 
 local handler_ids = require("src/config/handler-ids")
@@ -136,8 +143,8 @@ config.planetary_enemies = settings.startup["propertyrandomizer-planetary-enemie
 -- Whether any planetary gameplay stage is on (src/randomizations/planetary/execute.lua), planet rewards included; biome appearances run independently.
 config.planetary = config.planetary_oceans or config.planetary_resources or config.planetary_lightning or config.planetary_freezing or config.planetary_locks or config.planetary_rewards or config.planetary_connections or config.planetary_enemies
 
-config.item_new_num_retries = settings.startup["propertyrandomizer-item-retries"].value
-config.item_percent_randomized = settings.startup["propertyrandomizer-item-percent"].value / 100
+config.item_new_num_retries = tonumber(graph_option("items", "item_retries"))
+config.item_percent_randomized = tonumber(graph_option("items", "item_percent")) / 100
 
 config.unified_num_retries = settings.startup["propertyrandomizer-unified-retries"].value
 -- Whether the unified randomizations still in development run (see settings.lua): in the unified preview, or when the test helper explicitly enables the dev setting
@@ -388,7 +395,6 @@ end
 
 -- Compile setting-group and individual overrides once.
 -- Each field inherits independently; individual entries win regardless of instruction order.
-config.customization = customization.parse(settings.startup["propertyrandomizer-overrides"].value)
 config.numerical_overrides = {}
 config.numerical_variances = {}
 for index, message in pairs(config.customization.warnings) do

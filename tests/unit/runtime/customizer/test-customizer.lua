@@ -452,19 +452,32 @@ prototypes.mod_data["propertyrandomizer-customizer-catalog"] = {
 }
 select(1, "randomizer-customizer-scope", 3)
 assert(storage.customizer_drafts[1].scope == "graph")
-assert(storage.customizer_drafts[1].target == "graph/all")
 local graph_targets = find(panel(1), "randomizer-customizer-targets").tags.targets
-for _, graph_target in pairs(graph_targets) do
-    target(1, graph_target)
+assert(table.concat(graph_targets, ",") == "graph/all,items,recipe_ingredients,recipe_unlocks,technology_prerequisites")
+local graph_fields = {
+    items = "item_percent",
+    recipe_ingredients = "science_only",
+    recipe_unlocks = "unlock_percent",
+    technology_prerequisites = "shuffle_passes",
+}
+for id, field in pairs(graph_fields) do
+    target(1, id)
+    assert(find(panel(1), "randomizer-customizer-field-enabled") ~= nil)
+    local choice = find(panel(1), "randomizer-customizer-field-" .. field)
+    select(1, choice.name, 2)
+    assert(customization.parse(exported(1)).randomizations[id][field] == choice.tags.values[1])
+    for other, other_field in pairs(graph_fields) do
+        if other ~= id then assert(find(panel(1), "randomizer-customizer-field-" .. other_field) == nil) end
+    end
     locale_catalogue.gui(find(panel(1), "randomizer-customizer-flow"))
 end
 target(1, "graph/all")
 assert(find(panel(1), "randomizer-customizer-field-enabled") == nil)
-select(1, "randomizer-customizer-field-amount", 3)
-assert(customization.parse(exported(1)).graph.all.amount == "25")
-assert(find(panel(1), "randomizer-customizer-exclusion-search") == nil, "graph parameters do not embed prototype exclusions")
+assert(find(panel(1), "randomizer-customizer-field-amount") == nil)
 select(1, "randomizer-customizer-scope", 4)
-target(1, "graph/all")
+assert(storage.customizer_drafts[1].target == "all")
+local target_list = find(panel(1), "randomizer-customizer-targets")
+assert(not target_list.visible or not target_list.parent.visible)
 local prototype_choice = find(panel(1), "randomizer-customizer-prototype-choice")
 assert(prototype_choice.elem_type == "entity", "use the Explorer's native prototype picker")
 prototype_choice.elem_value = "fixture-building"
@@ -474,7 +487,7 @@ handlers[defines.events.on_gui_elem_changed]({
 })
 assert(storage.customizer_drafts[1].exclusion_value == "fixture-building")
 click(1, "randomizer-customizer-exclude-selected")
-assert(customization.parse(exported(1)).exclusions.all["prototype/entity/fixture-building"])
+assert(customization.parse(exported(1)).prototype_exclusions.all["prototype/entity/fixture-building"])
 assert(find(panel(1), "randomizer-customizer-prototype-choice").elem_value == "fixture-building", "rebuilding retains the native selection")
 select(1, "randomizer-customizer-exclusion-kind", 3)
 local exclusion_search = find(panel(1), "randomizer-customizer-exclusion-search")
@@ -483,18 +496,21 @@ assert(exclusion_search.valid and find(panel(1), exclusion_search.name) == exclu
 customizer.refresh_translations(1)
 assert(exclusion_search.valid and find(panel(1), exclusion_search.name) == exclusion_search, "translations must preserve the exclusion search element")
 click(1, "randomizer-customizer-exclude-selected")
-assert(customization.parse(exported(1)).exclusions.all["group/fixture-group"])
+assert(customization.parse(exported(1)).prototype_exclusions.all["group/fixture-group"])
 select(1, "randomizer-customizer-exclusion-kind", 4)
 write(1, "randomizer-customizer-exclusion-search", "fixture-subgroup")
 click(1, "randomizer-customizer-exclude-selected")
-assert(customization.parse(exported(1)).exclusions.all["subgroup/fixture-subgroup"])
-target(1, "all")
-click(1, "randomizer-customizer-exclude-selected")
 assert(customization.parse(exported(1)).prototype_exclusions.all["subgroup/fixture-subgroup"])
+select(1, "randomizer-customizer-scope", 1)
 target(1, "numerical/all")
 click(1, "randomizer-customizer-exclude-selected")
 assert(customization.parse(exported(1)).prototype_exclusions["numerical/all"]["subgroup/fixture-subgroup"])
-target(1, "randomization/belt_speed")
+target(1, "setting/propertyrandomizer-logistic")
+click(1, "randomizer-customizer-exclude-selected")
+assert(customization.parse(exported(1)).prototype_exclusions["setting/propertyrandomizer-logistic"]["subgroup/fixture-subgroup"])
+select(1, "randomizer-customizer-scope", 2)
+select(1, "randomizer-customizer-group-filter", 1)
+target(1, "belt_speed")
 click(1, "randomizer-customizer-exclude-selected")
 assert(customization.parse(exported(1)).prototype_exclusions["randomization/belt_speed"]["subgroup/fixture-subgroup"])
 select(1, "randomizer-customizer-exclusion-kind", 1)
@@ -509,31 +525,42 @@ assert(find(panel(1), "randomizer-customizer-prototype-choice") == nil, "other p
 write(1, "randomizer-customizer-exclusion-search", "fixture-component")
 click(1, "randomizer-customizer-exclude-selected")
 assert(customization.parse(exported(1)).prototype_exclusions["randomization/belt_speed"]["prototype/component/fixture-component"])
+target(1, "icons")
+assert(find(panel(1), "randomizer-customizer-field-enabled") == nil)
+click(1, "randomizer-customizer-exclude-selected")
+assert(customization.parse(exported(1)).prototype_exclusions["randomization/icons"]["prototype/component/fixture-component"])
+select(1, "randomizer-customizer-scope", 3)
 target(1, "graph/all")
+click(1, "randomizer-customizer-exclude-selected")
+assert(customization.parse(exported(1)).exclusions.all["prototype/component/fixture-component"])
 click(1, "randomizer-customizer-clear-scope-exclusions")
 local after_scope_clear = customization.parse(exported(1))
 assert(after_scope_clear.exclusions.all == nil)
-assert(after_scope_clear.graph.all.amount == "25", "clearing exclusions retains graph parameters")
 assert(after_scope_clear.prototype_exclusions["numerical/all"]["subgroup/fixture-subgroup"], "clearing a scope retains other scopes")
 locale_catalogue.gui(find(panel(1), "randomizer-customizer-flow"))
-select(1, "randomizer-customizer-scope", 3)
-write(1, "randomizer-customizer-search", "recipe-ingredients")
-assert(find(panel(1), "randomizer-customizer-field-keep_category") == nil)
-select(1, "randomizer-customizer-field-ingredient_count", 2)
-select(1, "randomizer-customizer-field-resource_balance", 3)
-assert(customization.parse(exported(1)).graph["recipe-ingredients"].ingredient_count == "preserve")
-assert(customization.parse(exported(1)).graph["recipe-ingredients"].resource_balance == "off")
-locale_catalogue.gui(panel(1))
+
+-- Old unified settings still round-trip through the editor, including a saved handler selection.
+write(1, "randomizer-customizer-import-text", "PARAM:graph/all.amount=25;EXCLUDE:graph/entity:type/widget")
+click(1, "randomizer-customizer-import")
+storage.customizer_drafts[1].target = "graph/entity"
+customizer.create(find(panel(1), "randomizer-main-tabbed-pane"), 1)
+assert(storage.customizer_drafts[1].target ~= "graph/entity")
+target(1, "recipe_ingredients")
+select(1, "randomizer-customizer-field-science_only", 2)
+click(1, "randomizer-customizer-exclude-selected")
+local with_graph_exclusion = customization.parse(exported(1))
+assert(with_graph_exclusion.graph.all.amount == "25" and with_graph_exclusion.exclusions.entity["type/widget"])
+assert(with_graph_exclusion.prototype_exclusions["randomization/recipe_ingredients"]["prototype/component/fixture-component"])
 click(1, "randomizer-customizer-reset-target")
-assert(customization.parse(exported(1)).graph["recipe-ingredients"] == nil)
-write(1, "randomizer-customizer-search", "entity")
-assert(find(panel(1), "randomizer-customizer-field-ingredient_count") == nil)
+local after_reset = customization.parse(exported(1))
+assert(after_reset.randomizations.recipe_ingredients == nil)
+assert(after_reset.prototype_exclusions["randomization/recipe_ingredients"]["prototype/component/fixture-component"])
 click(1, "randomizer-customizer-clear")
 assert(next(customization.parse(exported(1)).graph) == nil and next(customization.parse(exported(1)).exclusions) == nil)
 write(1, "randomizer-customizer-search", "Zutaten")
 assert(storage.customizer_drafts[1].target == nil)
 for id, request in pairs(translation_requests) do
-    if request.player_index == 1 and request.caption[1] == "propertyrandomizer-customizer.graph-recipe-ingredients" then
+    if request.player_index == 1 and request.caption[1] == "mod-setting-name.propertyrandomizer-recipe" then
         handlers[defines.events.on_string_translated]({
             player_index = 1,
             id = id,
@@ -543,9 +570,47 @@ for id, request in pairs(translation_requests) do
     end
 end
 handlers[defines.events.on_tick]({tick = 120})
-assert(storage.customizer_drafts[1].target == "graph/recipe-ingredients", "translated graph captions must be searchable")
+assert(storage.customizer_drafts[1].target == "recipe_ingredients", "translated graph captions must be searchable")
 local old_panel = panel(1)
 local saved_draft = storage.customizer_drafts[1]
+local old_customizer = find(old_panel, "randomizer-customizer-flow")
+local before_old_event = exported(1)
+saved_draft.layout_version = nil
+saved_draft.target = "graph/recipe-ingredients"
+saved_draft.query = "recipe-ingredients"
+old_customizer.tags = {}
+local old_field = find(old_customizer, "randomizer-customizer-field-science_only")
+old_field.tags = {
+    action = "field",
+    target = "graph/recipe-ingredients",
+    field = "ingredient_count",
+    values = {"preserve"},
+}
+select(1, old_field.name, 2)
+assert(exported(1) == before_old_event, "an event from a saved unified editor must refresh before editing the draft")
+assert(saved_draft.query == "" and saved_draft.target == "graph/all" and not old_field.valid)
+saved_draft.layout_version = nil
+saved_draft.scope = "exclusions"
+saved_draft.target = "randomization/belt_speed"
+saved_draft.configuration.unrecognized = {
+    "ON:items",
+    "PARAM:recipe_unlocks.unlock_percent=75",
+    "EXCLUDE:setting/propertyrandomizer-logistic:type/widget",
+    "FUTURE:example",
+}
+saved_draft.import_text = "unfinished import"
+old_customizer.tags = {}
+customizer.refresh_translations(1)
+assert(saved_draft.target == "all" and find(old_customizer, "randomizer-customizer-scope").selected_index == 4)
+assert(not find(old_customizer, "randomizer-customizer-targets").visible and saved_draft.import_text == "unfinished import")
+assert(saved_draft.configuration.randomizations.items.enabled == true)
+assert(saved_draft.configuration.randomizations.recipe_unlocks.unlock_percent == "75")
+assert(saved_draft.configuration.prototype_exclusions["setting/propertyrandomizer-logistic"]["type/widget"])
+assert(#saved_draft.configuration.unrecognized == 1 and saved_draft.configuration.unrecognized[1] == "FUTURE:example")
+select(1, "randomizer-customizer-scope", 3)
+target(1, "items")
+select(1, "randomizer-customizer-field-enabled", 2)
+assert(customization.parse(exported(1)).randomizations.items.enabled == false, "new edits replace raw instructions recognized during migration")
 find(old_panel, "randomizer-info-flow").destroy()
 handlers["randomizer-panel"]({player_index = 1})
 assert(old_panel.valid == false and panel(1) ~= old_panel, "legacy panels rebuild on reopening")

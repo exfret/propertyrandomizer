@@ -3,6 +3,7 @@ local customization = require("src/config/customization")
 local spec = require("src/config/spec")
 local tuning = require("src/lib/random/tuning")
 local graph_tuning = require("src/config/graph-tuning")
+local legacy_graph = require("src/config/legacy-graph-tuning")
 local prototype_exclusions = require("src/config/prototype-exclusions")
 local constants = require("src/config/constants")
 
@@ -38,12 +39,14 @@ model.fields = function(draft, target)
 end
 
 model.set = function(draft, target, field, value)
-    local graph = graph_tuning.valid_target(target)
-    if graph == true then
+    if graph_tuning.valid_target(target) then
         assert(field ~= "enabled" and graph_tuning.supports(string.sub(target, 7), field))
         assert(value == nil or graph_tuning.valid_value(field, value))
     elseif field == "enabled" then
         assert(value == nil or type(value) == "boolean")
+    elseif legacy_graph.targets[target] ~= nil then
+        assert(legacy_graph.supports(target, field))
+        assert(value == nil or legacy_graph.valid_value(field, value))
     else
         assert(value == nil or tuning.valid_value(field, value))
     end
@@ -91,38 +94,25 @@ model.targets = function(draft, translated_name)
             or string.find(string.lower(translated), query, 1, true) ~= nil
     end
     if draft.scope == "exclusions" then
-        for _, scope in pairs({
-            "all",
-            "numerical/all",
-            "graph/all",
-        }) do
-            if matches(scope) then table.insert(targets, scope) end
-        end
-        for id, _ in pairs(prototype_exclusions.graph_targets) do
-            if matches("graph/" .. id) then table.insert(targets, "graph/" .. id) end
-        end
-        for id, info in pairs(spec) do
-            if info.category ~= "unified" and matches("randomization/" .. id) then table.insert(targets, "randomization/" .. id) end
-        end
+        return {"all"}
     elseif draft.scope == "graph" then
-        for id, _ in pairs(graph_tuning.targets) do
+        if matches("graph/all") then table.insert(targets, "graph/all") end
+        for id, _ in pairs(legacy_graph.targets) do
             if matches(id) then
-                table.insert(targets, "graph/" .. id)
+                table.insert(targets, id)
             end
         end
-        if matches("all") then
-            table.insert(targets, "graph/all")
-        end
     elseif draft.scope == "settings" then
+        if matches("numerical/all") then table.insert(targets, "numerical/all") end
         for name, _ in pairs(customization.groups) do
-            if matches(name) then
+            if matches("setting/" .. name) then
                 table.insert(targets, "setting/" .. name)
             end
         end
     else
         for id, info in pairs(spec) do
             local setting = customization.setting_name(info)
-            if info.category == "numerical" and (draft.group == "" or setting == draft.group or (draft.group == "ungrouped" and setting == nil)) and matches(id) then
+            if (info.category == "numerical" or info.category == "misc") and (draft.group == "" or setting == draft.group or (draft.group == "ungrouped" and setting == nil)) and matches(id) then
                 table.insert(targets, id)
             end
         end
@@ -134,7 +124,9 @@ end
 -- The inherited value comes from the group or the currently loaded startup settings.
 -- Built-in range and variance can differ between properties within one randomization.
 model.inherited = function(draft, target, field, startup)
-    if graph_tuning.valid_target(target) then
+    if legacy_graph.targets[target] ~= nil then
+        return legacy_graph.inherited(target, field, startup)
+    elseif graph_tuning.valid_target(target) then
         if target ~= "graph/all" and ((draft.configuration.graph or {}).all or {})[field] ~= nil then
             return draft.configuration.graph.all[field], "graph"
         end
@@ -177,6 +169,37 @@ model.exclusions = function(draft, scope)
     local graph = string.match(scope or "", "^graph/(.+)$")
     return graph ~= nil and ((draft.configuration.exclusions or {})[graph] or {})
         or ((draft.configuration.prototype_exclusions or {})[scope] or {})
+end
+
+model.exclusion_scope = function(draft)
+    local target = draft.target
+    if draft.scope == "exclusions" then return "all" end
+    if target == nil then return nil end
+    if spec[target] ~= nil then return "randomization/" .. target end
+    return target
+end
+
+model.inherited_exclusions = function(draft, scope)
+    if scope == "all" then return 0 end
+    local inherited = {}
+    local function add(broader)
+        for selector, _ in pairs(model.exclusions(draft, broader)) do inherited[selector] = true end
+    end
+    add("all")
+    local id = string.match(scope, "^randomization/(.+)$")
+    local info = spec[id]
+    if string.match(scope, "^setting/") or info ~= nil and info.category == "numerical" then
+        add("numerical/all")
+        if info ~= nil then
+            local setting = customization.setting_name(info)
+            if setting ~= nil then add("setting/" .. setting) end
+        end
+    elseif info ~= nil and info.category == "graph" then
+        add("graph/all")
+    end
+    local count = 0
+    for _, _ in pairs(inherited) do count = count + 1 end
+    return count
 end
 
 model.reset_exclusions = function(draft, scope)

@@ -506,45 +506,13 @@ if config.graph.technology then
     -- Nifyr's new algorithm (see archive/unused/core/core.lua) works a lot better though, so we'll probably end up using that instead
     log("Applying technology tree randomization")
 
-    randomizations.technology_tree_insnipping("technology_tree_insnipping")
-
-    -- Rebuild graph
-    build_graph.load()
-    dep_graph = build_graph.graph
-    build_graph_compat.load(dep_graph)
-    build_graph.add_dependents(dep_graph)
-
-    randomizations.technology_tree_insnipping("technology_tree_insnipping")
-
-    -- Rebuild graph
-    build_graph.load()
-    dep_graph = build_graph.graph
-    build_graph_compat.load(dep_graph)
-    build_graph.add_dependents(dep_graph)
-
-    randomizations.technology_tree_insnipping("technology_tree_insnipping")
-
-    -- Rebuild graph
-    build_graph.load()
-    dep_graph = build_graph.graph
-    build_graph_compat.load(dep_graph)
-    build_graph.add_dependents(dep_graph)
-
-    randomizations.technology_tree_insnipping("technology_tree_insnipping")
-
-    -- Rebuild graph
-    build_graph.load()
-    dep_graph = build_graph.graph
-    build_graph_compat.load(dep_graph)
-    build_graph.add_dependents(dep_graph)
-
-    randomizations.technology_tree_insnipping("technology_tree_insnipping")
-
-    -- Rebuild graph
-    build_graph.load()
-    dep_graph = build_graph.graph
-    build_graph_compat.load(dep_graph)
-    build_graph.add_dependents(dep_graph)
+    for pass = 1, config.technology_shuffle_passes do
+        randomizations.technology_tree_insnipping("technology_tree_insnipping")
+        build_graph.load()
+        dep_graph = build_graph.graph
+        build_graph_compat.load(dep_graph)
+        build_graph.add_dependents(dep_graph)
+    end
 end
 
 local resource_report = require("src/cost/resource-report")
@@ -561,7 +529,11 @@ if config.graph.recipe then
     if science_costs ~= nil then
         science_costs.capture("before", flow_cost, constants.cost_params)
     end
+    -- Unified also uses the recipe cost code. Apply the recipe-specific override only during this pass.
+    local original_science_only = config.only_randomize_science_recipes
+    config.only_randomize_science_recipes = config.legacy_science_only
     randomizations.recipe_ingredients("recipe_ingredients")
+    config.only_randomize_science_recipes = original_science_only
     -- Fix recycling recipes first so that dependency graph is an accurate reflection of reality
     randomizations.fix_recycling_recipes()
     resource_report.run("after")

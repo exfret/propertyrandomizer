@@ -3,12 +3,19 @@ local customization = require("src/config/customization")
 local localised_text = require("src/localisation/localised-text")
 local translations = require("src/runtime/explorer/explorer-localisation")
 local tuning = require("src/lib/random/tuning")
-local graph_tuning = require("src/config/graph-tuning")
+local legacy_tuning = require("src/config/legacy-graph-tuning")
 local spec = require("src/config/spec")
 local model = require("src/runtime/customizer/customizer-model")
 
 local customizer = {}
 local prototype_selector_types = {}
+local layout_version = 2
+local scopes = {
+    "settings",
+    "randomizations",
+    "graph",
+    "exclusions",
+}
 
 -- The Explorer supplies its already-supported native picker types.
 customizer.set_selector_types = function(types)
@@ -20,7 +27,19 @@ local function draft_for(player_index)
     if storage.customizer_drafts[player_index] == nil then
         storage.customizer_drafts[player_index] = model.new(settings.startup["propertyrandomizer-overrides"].value)
     end
-    return storage.customizer_drafts[player_index]
+    local draft = storage.customizer_drafts[player_index]
+    if draft.layout_version ~= layout_version then
+        -- Older parsers preserved graph controls and setting-group exclusions as raw instructions.
+        if #(draft.configuration.unrecognized or {}) > 0 then
+            draft.configuration = customization.parse(model.export(draft))
+        end
+        if draft.scope == "graph" then
+            draft.target = nil
+            draft.query = ""
+        end
+        draft.layout_version = layout_version
+    end
+    return draft
 end
 
 local function root_for(element)
@@ -44,25 +63,11 @@ local function text(key, ...)
 end
 
 local function target_caption(target)
-    if target == "all" then return text("exclude-all") end
     if target == "numerical/all" then return text("exclude-numerical") end
-    local individual = string.match(target, "^randomization/(.+)$")
-    if individual ~= nil then
-        return {
-            "?",
-            {"propertyrandomizer-randomization-name." .. individual},
-            text("identifier", individual),
-        }
-    end
-    local graph = string.match(target, "^graph/(.+)$")
+    if target == "graph/all" then return text("graph-all") end
+    local graph = legacy_tuning.targets[target]
     if graph ~= nil then
-        if graph == "all" or graph_tuning.targets[graph] == true then return text("graph-" .. graph) end
-        return {
-            "?",
-            text("graph-" .. graph),
-            {"mod-setting-name.propertyrandomizer-unified-" .. graph},
-            text("identifier", graph),
-        }
+        return {"mod-setting-name." .. graph.setting}
     end
     local setting = string.match(target, "^setting/(.+)$")
     if setting ~= nil then
@@ -76,8 +81,10 @@ local function value_caption(field, value)
         return text("builtin")
     elseif field == "enabled" then
         return text(value == true and "on" or "off")
-    elseif field == "amount" or field == "keep_category" then
+    elseif field == "item_percent" or field == "unlock_percent" then
         return text("percentage", value)
+    elseif field == "item_retries" or field == "shuffle_passes" then
+        return text("identifier", value)
     elseif value == "same" then
         return text(field == "range" and "match-variance" or "match-range")
     end
@@ -113,21 +120,22 @@ end
 local function render_output(root, draft)
     local content = content_for(root)
     content["randomizer-customizer-output"].text = model.export(draft)
-    local groups, individuals = 0, 0
+    local groups, individuals, graphs = 0, 0, 0
     for _, fields in pairs(draft.configuration.settings) do
         if next(fields) ~= nil then
             groups = groups + 1
         end
     end
-    for _, fields in pairs(draft.configuration.randomizations) do
+    for id, fields in pairs(draft.configuration.randomizations) do
         if next(fields) ~= nil then
-            individuals = individuals + 1
+            if legacy_tuning.targets[id] ~= nil then
+                graphs = graphs + 1
+            else
+                individuals = individuals + 1
+            end
         end
     end
-    local graphs, exclusions = 0, 0
-    for _, fields in pairs(draft.configuration.graph or {}) do
-        if next(fields) ~= nil then graphs = graphs + 1 end
-    end
+    local exclusions = 0
     for _, selectors in pairs(draft.configuration.exclusions or {}) do
         for _, _ in pairs(selectors) do exclusions = exclusions + 1 end
     end
@@ -219,8 +227,14 @@ local function refresh_exclusion_choices(editor, draft)
 end
 
 local function render_exclusions(editor, draft, width)
+    local scope = model.exclusion_scope(draft)
     local heading = label(editor, text("exclusions"))
     heading.tooltip = text("exclusions-help")
+    if legacy_tuning.targets[draft.target] ~= nil then
+        local help = label(editor, text("help-exclude-" .. draft.target))
+        help.style.single_line = false
+        help.style.maximal_width = width
+    end
     local kinds = {
         "prototype",
         "type",
@@ -327,7 +341,7 @@ local function render_exclusions(editor, draft, width)
     note.visible = not native
     button(editor, "exclude-selected")
     local selected_exclusions = {}
-    for selector, _ in pairs(model.exclusions(draft, draft.target)) do
+    for selector, _ in pairs(model.exclusions(draft, scope)) do
         table.insert(selected_exclusions, selector)
     end
     table.sort(selected_exclusions)
@@ -342,24 +356,13 @@ local function render_exclusions(editor, draft, width)
             tags = {
                 action = "remove-exclusion",
                 selector = selector,
-                scope = draft.target,
+                scope = scope,
             },
         })
     end
-    if draft.target ~= "all" then
-        local inherited = 0
-        for _, _ in pairs((draft.configuration.prototype_exclusions or {}).all or {}) do inherited = inherited + 1 end
-        local individual = string.match(draft.target, "^randomization/(.+)$")
-        local category = individual ~= nil and spec[individual].category or nil
-        if category == "numerical" then
-            for _, _ in pairs((draft.configuration.prototype_exclusions or {})["numerical/all"] or {}) do inherited = inherited + 1 end
-        end
-        if category == "graph" or draft.target ~= "graph/all" and string.sub(draft.target, 1, 6) == "graph/" then
-            for _, _ in pairs((draft.configuration.exclusions or {}).all or {}) do inherited = inherited + 1 end
-        end
-        if inherited > 0 then label(editor, text("inherited-exclusions", inherited)) end
-    end
-    button(editor, "clear-scope-exclusions")
+    local inherited = model.inherited_exclusions(draft, scope)
+    if inherited > 0 then label(editor, text("inherited-exclusions", inherited)) end
+    if #selected_exclusions > 0 then button(editor, "clear-scope-exclusions") end
 end
 
 local function render_editor(root, draft)
@@ -370,34 +373,38 @@ local function render_editor(root, draft)
         label(editor, text("no-results"))
         return
     end
-    if draft.scope == "exclusions" then
-        label(editor, target_caption(draft.target))
-        local description = label(editor, text("exclusions-description"))
-        description.style.single_line = false
-        description.style.maximal_width = editor_width
-        render_exclusions(editor, draft, editor_width)
-        return
+    if draft.scope ~= "exclusions" then
+        local title = label(editor, target_caption(draft.target))
+        title.style.single_line = false
+        title.style.maximal_width = editor_width
     end
-    local title = label(editor, target_caption(draft.target))
-    title.style.single_line = false
-    title.style.maximal_width = editor_width
     local setting = string.match(draft.target, "^setting/(.+)$")
     local caption
-    local graph = string.match(draft.target, "^graph/(.+)$")
+    local graph = legacy_tuning.targets[draft.target]
     if graph ~= nil then
-        caption = text("graph-description")
+        caption = {"mod-setting-description." .. graph.setting}
+    elseif draft.scope == "exclusions" then
+        caption = text("exclusions-description")
+    elseif draft.target == "graph/all" then
+        caption = text("graph-all-help")
     elseif setting ~= nil then
         caption = text("group-description", #customization.groups[setting])
-    else
+    elseif spec[draft.target] ~= nil and spec[draft.target].category == "numerical" then
         caption = {
             "?",
             {"propertyrandomizer-tooltip." .. draft.target},
             text("individual-description"),
         }
     end
-    local description = label(editor, caption)
-    description.style.single_line = false
-    description.style.maximal_width = editor_width
+    if caption ~= nil then
+        local description = label(editor, caption)
+        description.style.single_line = false
+        description.style.maximal_width = editor_width
+    end
+    if graph == nil and setting == nil and (spec[draft.target] == nil or spec[draft.target].category ~= "numerical") then
+        render_exclusions(editor, draft, editor_width)
+        return
+    end
     local fields = model.fields(draft, draft.target)
     local controls = editor.add({
         type = "table",
@@ -405,10 +412,14 @@ local function render_editor(root, draft)
         column_count = 2,
     })
     local function add_choice(field, values)
-        local field_label = label(controls, text("field-" .. field))
+        local graph_parameter = legacy_tuning.parameters[field]
+        local field_setting = graph_parameter ~= nil and graph_parameter.setting or nil
+        local field_name = field_setting ~= nil and {"mod-setting-name." .. field_setting} or text("field-" .. field)
+        local help = field_setting ~= nil and {"mod-setting-description." .. field_setting} or text("help-" .. field)
+        local field_label = label(controls, field_name)
         field_label.style.width = 130
         field_label.style.single_line = false
-        field_label.tooltip = text("help-" .. field)
+        field_label.tooltip = help
         local items = {text("inherit")}
         local selected = 1
         local choices = {}
@@ -442,49 +453,67 @@ local function render_editor(root, draft)
             },
             tooltip = {
                 "",
-                text("help-" .. field),
+                help,
                 "\n\n",
                 text("inherited-value", text("source-" .. source), inherited_caption),
             },
         })
         choice.style.width = math.max(120, editor_width - 160)
     end
+    add_choice("enabled", {
+        false,
+        true,
+    })
     if graph ~= nil then
-        for _, field in pairs(graph_tuning.parameter_order) do
-            if graph_tuning.supports(graph, field) then
-                add_choice(field, graph_tuning.parameters[field].values)
-            end
+        for _, field in pairs(graph.fields) do
+            add_choice(field, legacy_tuning.parameters[field].values)
         end
-        label(editor, text("exclusions-separate"))
+    elseif setting ~= nil or spec[draft.target].tuning ~= false then
+        for _, field in pairs(tuning.parameter_order) do
+            add_choice(field, tuning.parameters[field].values)
+        end
     else
-        add_choice("enabled", {
-            false,
-            true,
-        })
-        if setting ~= nil or spec[draft.target].tuning ~= false then
-            for _, field in pairs(tuning.parameter_order) do
-                add_choice(field, tuning.parameters[field].values)
-            end
-        else
-            local note = label(editor, text("toggle-only"))
-            note.style.single_line = false
-            note.style.maximal_width = editor_width
-        end
+        local note = label(editor, text("toggle-only"))
+        note.style.single_line = false
+        note.style.maximal_width = editor_width
     end
     button(editor, "reset-target", nil, "reset-target-tooltip")
+    render_exclusions(editor, draft, editor_width)
 end
 
-local function render_targets(root, draft)
+local function render_targets(root, draft, keep_editor)
     local inheritance = content_for(root)["randomizer-customizer-inheritance"]
     if inheritance ~= nil then
-        inheritance.caption = text(draft.scope == "exclusions" and "exclusion-inheritance" or "inheritance")
+        inheritance.visible = draft.scope == "settings" or draft.scope == "randomizations"
+        inheritance.caption = text("inheritance")
     end
     local selectors = content_for(root)["randomizer-customizer-main"]["randomizer-customizer-selectors"]
+    if root.tags.layout_version ~= layout_version then
+        local tags = root.tags
+        tags.layout_version = layout_version
+        root.tags = tags
+        for index, scope in pairs(scopes) do
+            if scope == draft.scope then selectors["randomizer-customizer-scope"].selected_index = index end
+        end
+        selectors["randomizer-customizer-search"].text = draft.query
+    end
     selectors["randomizer-customizer-group-filter"].visible = draft.scope == "randomizations"
+    local selector = selectors["randomizer-customizer-targets"]
+    selector.visible = draft.scope ~= "exclusions"
+    selectors["randomizer-customizer-search"].visible = selector.visible
+    if draft.scope == "exclusions" then
+        draft.target = "all"
+        selector.items = {}
+        selector.tags = {
+            action = "target",
+            targets = {},
+        }
+        render_editor(root, draft)
+        return
+    end
     local player = game.players[root.player_index]
     local targets = model.targets(draft, function(id)
-        local target = draft.scope == "settings" and "setting/" .. id or draft.scope == "graph" and "graph/" .. id or id
-        return translations.value(player, "customizer:" .. target, target_caption(target), id)
+        return translations.value(player, "customizer:" .. id, target_caption(id), id)
     end)
     local items = {}
     local selected = 0
@@ -497,15 +526,17 @@ local function render_targets(root, draft)
     if selected == 0 and #targets > 0 then
         selected = 1
     end
+    local previous_target = draft.target
     draft.target = targets[selected]
-    local selector = selectors["randomizer-customizer-targets"]
     selector.items = items
     selector.tags = {
         action = "target",
         targets = targets,
     }
     selector.selected_index = selected
-    render_editor(root, draft)
+    if keep_editor ~= true or draft.target ~= previous_target then
+        render_editor(root, draft)
+    end
 end
 
 customizer.resize = function(root, width, height)
@@ -516,7 +547,9 @@ customizer.resize = function(root, width, height)
     width = math.max(240, math.floor(width - 24))
     local left_width = math.max(170, math.floor(width * 0.3))
     local editor_width = math.max(280, math.floor(width - left_width - 24))
-    root.tags = {editor_width = editor_width}
+    local tags = root.tags
+    tags.editor_width = editor_width
+    root.tags = tags
     local main = content["randomizer-customizer-main"]
     main["randomizer-customizer-selectors"].style.width = left_width
     for _, child in pairs(main["randomizer-customizer-selectors"].children) do
@@ -589,7 +622,7 @@ customizer.create = function(pane, player_index)
             text("graphs"),
             text("prototype-exclusions"),
         },
-        selected_index = draft.scope == "settings" and 1 or draft.scope == "graph" and 3 or draft.scope == "exclusions" and 4 or 2,
+        selected_index = 1,
         tags = {action = "scope"},
     })
     local group_names = {}
@@ -669,16 +702,26 @@ customizer.create = function(pane, player_index)
     return root
 end
 
-customizer.on_selection_changed = function(event)
+-- A saved panel can dispatch an old button event before the player reopens it.
+local function event_context(event)
     local root = root_for(event.element)
-    if root == nil then
-        return false
-    end
+    if root == nil then return end
     local draft = draft_for(event.player_index)
+    if root.tags.layout_version ~= layout_version then
+        render_targets(root, draft)
+        render_output(root, draft)
+        return root
+    end
+    return root, draft
+end
+
+customizer.on_selection_changed = function(event)
+    local root, draft = event_context(event)
+    if draft == nil then return root ~= nil end
     local tags = event.element.tags
     local index = event.element.selected_index
     if tags.action == "scope" then
-        draft.scope = index == 1 and "settings" or index == 3 and "graph" or index == 4 and "exclusions" or "randomizations"
+        draft.scope = scopes[index]
         draft.target = nil
         draft.query = ""
         content_for(root)["randomizer-customizer-main"]["randomizer-customizer-selectors"]["randomizer-customizer-search"].text = ""
@@ -714,11 +757,8 @@ customizer.on_selection_changed = function(event)
 end
 
 customizer.on_text_changed = function(event)
-    local root = root_for(event.element)
-    if root == nil then
-        return false
-    end
-    local draft = draft_for(event.player_index)
+    local root, draft = event_context(event)
+    if draft == nil then return root ~= nil end
     if event.element.tags.action == "search" then
         draft.query = event.element.text
         render_targets(root, draft)
@@ -732,11 +772,8 @@ customizer.on_text_changed = function(event)
 end
 
 customizer.on_click = function(event)
-    local root = root_for(event.element)
-    if root == nil then
-        return false
-    end
-    local draft = draft_for(event.player_index)
+    local root, draft = event_context(event)
+    if draft == nil then return root ~= nil end
     local content = content_for(root)
     local action = event.element.tags.action
     if action == "exclude-selected" then
@@ -748,15 +785,15 @@ customizer.on_click = function(event)
             selector = prototype_choice.elem_value ~= nil and "prototype/" .. prototype_choice.elem_type .. "/" .. prototype_choice.elem_value or nil
             draft.exclusion_value = prototype_choice.elem_value
         end
-        if selector ~= nil then model.exclude(draft, draft.target, selector, true) end
+        if selector ~= nil then model.exclude(draft, model.exclusion_scope(draft), selector, true) end
         render_editor(root, draft)
         render_output(root, draft)
     elseif action == "remove-exclusion" then
-        model.exclude(draft, event.element.tags.scope or draft.target, event.element.tags.selector, false)
+        model.exclude(draft, event.element.tags.scope or model.exclusion_scope(draft), event.element.tags.selector, false)
         render_editor(root, draft)
         render_output(root, draft)
     elseif action == "clear-scope-exclusions" then
-        model.reset_exclusions(draft, draft.target)
+        model.reset_exclusions(draft, model.exclusion_scope(draft))
         render_editor(root, draft)
         render_output(root, draft)
     elseif action == "select-string" then
@@ -795,10 +832,10 @@ end
 
 -- Captions translate directly; refresh filtering when asynchronous search text arrives.
 customizer.on_elem_changed = function(event)
-    local root = root_for(event.element)
-    if root == nil then return false end
+    local root, draft = event_context(event)
+    if draft == nil then return root ~= nil end
     if event.element.tags.action == "exclusion-prototype" then
-        draft_for(event.player_index).exclusion_value = event.element.elem_value
+        draft.exclusion_value = event.element.elem_value
     end
     return true
 end
@@ -810,9 +847,15 @@ customizer.refresh_translations = function(player_index)
     local root = pane ~= nil and pane["randomizer-customizer-flow"] or nil
     if root ~= nil then
         local draft = draft_for(player_index)
-        if draft.query ~= "" then
+        if root.tags.layout_version ~= layout_version then
             render_targets(root, draft)
-        elseif draft.scope == "exclusions" then
+            render_output(root, draft)
+            return
+        end
+        if draft.scope ~= "exclusions" and draft.query ~= "" then
+            render_targets(root, draft, true)
+        end
+        if (draft.exclusion_query or "") ~= "" then
             local editor = content_for(root)["randomizer-customizer-main"]["randomizer-customizer-editor"]
             if editor["randomizer-customizer-exclusion-choices"] ~= nil then
                 refresh_exclusion_choices(editor, draft)

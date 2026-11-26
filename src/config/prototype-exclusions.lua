@@ -3,6 +3,7 @@ local spec = require("src/config/spec")
 local graph_tuning = require("src/config/graph-tuning")
 local catalog = require("src/prototypes/prototype-catalog")
 local handler_ids = require("src/config/handler-ids")
+local setting_groups = require("src/config/setting-groups")
 
 local exclusions = {}
 local state = {}
@@ -34,6 +35,10 @@ exclusions.valid_scope = function(scope)
     if scope == "all" or scope == "numerical/all" or scope == "graph/all" then
         return true
     end
+    local setting = string.match(scope or "", "^setting/(.+)$")
+    if setting ~= nil then
+        return setting_groups.members[setting] ~= nil
+    end
     local graph = string.match(scope or "", "^graph/(.+)$")
     if graph ~= nil and exclusions.graph_targets[graph] == true then
         return true
@@ -53,6 +58,10 @@ exclusions.selectors = function(configuration, id, category)
     add(scopes.all)
     add(scopes[category .. "/all"])
     local canonical = legacy_ids[id] or id
+    if category == "numerical" and spec[canonical] ~= nil then
+        local setting = setting_groups.setting_name(spec[canonical])
+        if setting ~= nil then add(scopes["setting/" .. setting]) end
+    end
     add(scopes["randomization/" .. canonical])
     if category == "graph" then
         add((configuration.exclusions or {}).all)

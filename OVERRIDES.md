@@ -16,9 +16,9 @@ New instructions are all of the form `INSTR:PARAMS`, where `INSTR` is an "instru
 2. `OFF:PARAMS` where `PARAMS` is a randomization to *not* do. This is just the same as typing `!PARAMS`.
 3. `RESET:PARAMS` where `PARAMS` is a prototype property (see section below on prototype properties). This resets the prototype property to its original (pre-randomization) value after the randomization process.
 4. `SET:PARAMS` where `PARAMS` is a set statement for a prototype property (see section below on expressions). This sets a prototype property to a specific value.
-5. `PARAM:TARGET.PARAMETER=VALUE` changes numerical or supported unified graph tuning before randomization. The target can be an individual randomization or a setting group (see below).
-6. `INHERIT:TARGET` clears all toggle and parameter overrides previously specified for that target, restoring its fallback configuration. Graph targets also clear their exclusions.
-7. `EXCLUDE:SCOPE:SELECTOR` excludes a prototype/type/group/subgroup from all normal randomizers, graph randomizers, numerical randomizers, or one randomization.
+5. `PARAM:TARGET.PARAMETER=VALUE` changes a supported numerical or graph parameter before randomization. Numerical parameters can also target a setting group.
+6. `INHERIT:TARGET` clears all toggle and parameter overrides previously specified for that target, restoring its fallback configuration. Targets starting with `graph/` also clear their exclusions.
+7. `EXCLUDE:SCOPE:SELECTOR` excludes a prototype, type, group or subgroup from all normal randomizations, a group of randomizations, or one randomization.
 8. `INCLUDE:SCOPE:SELECTOR` removes that exact rule from its scope. Other matching rules continue to apply.
 
 ## Numerical Tuning and Setting Groups
@@ -65,13 +65,26 @@ PARAM:setting/propertyrandomizer-logistic.variance=small;PARAM:belt_speed.varian
 
 Belt speed inherits `variance=small` again. For bias and chaos, `default` explicitly selects the existing default preset; omit the override or use `inherit` to follow the fallback setting.
 
-Absolute limits, rounding, RNG identity, data types, and better/worse directions remain implementation-controlled. Some numerical randomizations apply tuning to intermediate multipliers rather than final properties. Only named tuning levels are supported in this pass. Overrides for graph, unified, and miscellaneous-category entries are not supported by this numerical backend; use their startup settings. Unknown targets, unsupported parameters, and invalid values produce warnings and are skipped, without discarding later valid instructions. `SET` and `RESET` retain their separate post-randomization behavior.
+Absolute limits, rounding, RNG identity, data types, and better/worse directions remain implementation-controlled. Some numerical randomizations apply tuning to intermediate multipliers rather than final properties. Only named numerical tuning levels are supported. Miscellaneous-category entries have exclusion controls. Unknown targets, unsupported parameters, and invalid values produce warnings and are skipped, without discarding later valid instructions. `SET` and `RESET` retain their separate post-randomization behavior.
 
 Some entries in the numerical category choose locations or colors directly instead of using a numerical walk. They support toggle overrides, but expose no tuning controls and ignore group tuning. Beacon-profile tuning applies to the noisy profile's numerical multiplier; it does not change the choice of profile family.
 
-## Unified Graph Controls
+## Graph randomizations
 
-Choose **Unified graph randomizations** in the Customizer scope dropdown. **All graph randomizations** supplies defaults for each supported field; a handler's own value wins independently of instruction order. These controls customize active unified handlers and do not turn them on. Item cost similarity is unchanged. The older graph algorithms, planetary stages and technology-tree rebuild are separate from these controls.
+Choose **Graph randomizations** to edit one of the four non-unified passes. Each accepts `ON:ID`, `OFF:ID`, and the parameters below. A parameter takes effect when its pass runs. The unified preview takes precedence over enabling one of these passes.
+
+| Randomization ID | Parameters | Effect of a prototype exclusion in this pass |
+| --- | --- | --- |
+| `items` | `item_percent` selects the chance for an eligible item to enter the shuffle (0–100). `item_retries` sets the maximum number of attempts (at least one). | An excluded item keeps its identity in the shuffle. Excluding a recipe also protects its ingredient and product identities. |
+| `recipe_ingredients` | `science_only=on` restricts changes to science pack recipes. `off` allows other eligible recipes. | An excluded material keeps its existing ingredient slots and cannot be added elsewhere by this pass. Excluding a recipe preserves its ingredient list and gives its ingredients and products the same protection in other recipes. |
+| `recipe_unlocks` | `unlock_percent` sets the chance of including an eligible recipe unlock (0–100, default 100). | An excluded recipe keeps its unlocking technologies. Excluding a technology protects the unlocks of recipes it already unlocks. |
+| `technology_prerequisites` | `shuffle_passes` sets the number of successive prerequisite shuffles (1–5, default 5). | An excluded technology keeps its own prerequisite list. Other technologies can still change their prerequisites. |
+
+For example, `ON:recipe_unlocks;PARAM:recipe_unlocks.unlock_percent=50;EXCLUDE:randomization/recipe_unlocks:prototype/recipe/iron-gear-wheel` lets eligible unlocks enter the shuffle with a 50% chance and keeps the selected recipe's unlock in place.
+
+## Unified graph override strings
+
+The Customizer preserves unified parameters in imported and exported strings. To edit one, use its `graph/` target directly in the string. `graph/all` supplies defaults for each supported field. A handler's own value wins independently of instruction order. These parameters apply when the unified handler is active.
 
 | Field | Values | Meaning |
 | --- | --- | --- |
@@ -89,13 +102,14 @@ Supported targets are `graph/all`, `graph/item`, `graph/recipe-ingredients`, `gr
 
 ## Prototype Exclusions
 
-Choose **Prototype exclusions** in the Customizer scope dropdown. This is independent of numerical and graph parameter controls. Select a scope on the left, then choose an individual prototype, concrete type, group or subgroup and add it. The individual prototype picker uses the same native selectors as the Explorer for its supported classes; other classes use searchable catalogue choices. Existing `EXCLUDE:graph/...` strings remain supported and appear in this section.
+Choose **Prototype exclusions** to pick a prototype, concrete type, group or subgroup to exclude across normal randomizations. To limit the rule, open the relevant randomization or setting group and use its exclusion picker. **All numerical randomizations** is under **Setting groups**. **All graph randomizations** is under **Graph randomizations** and applies to unified and non-unified passes. Imported exclusions for individual unified handlers are preserved in the string.
 
 | Scope | What it excludes |
 | --- | --- |
 | `all` | All normal graph, numerical and cosmetic randomizers |
 | `graph/all` | Unified and older graph randomizers |
 | `numerical/all` | Every randomization in the numerical category, including its direct edits |
+| `setting/SETTING` | Every numerical randomization tied to this startup setting, such as `setting/propertyrandomizer-logistic` |
 | `graph/HANDLER` | One unified handler, such as `graph/entity` or `graph/recipe-ingredients` |
 | `randomization/ID` | One spec randomization, such as `randomization/belt_speed`, `randomization/recipe_ingredients` (older recipe randomization) or `randomization/icons` |
 

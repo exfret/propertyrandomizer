@@ -69,6 +69,19 @@ for _, scope in pairs({
     assert(raw.fixture.ordinary.value == 30)
     assert(not exclusions.active_excluded(old))
 end
+local group_scope = "setting/propertyrandomizer-logistic"
+local group_rule = "EXCLUDE:" .. group_scope .. ":prototype/custom/protected"
+local grouped = customization.parse(group_rule .. ";EXCLUDE:randomization/belt_speed:prototype/custom/ordinary")
+assert(#grouped.warnings == 0)
+exclusions.initialize(customization.parse(customization.serialize(grouped)), raw, classes)
+assert(exclusions.excluded("belt_speed", "numerical", raw.fixture.protected))
+assert(exclusions.excluded("belt_speed", "numerical", raw.fixture.ordinary), "individual and group exclusions combine")
+assert(exclusions.excluded("inserter_speed", "numerical", raw.fixture.protected))
+assert(not exclusions.excluded("inserter_speed", "numerical", raw.fixture.ordinary))
+assert(not exclusions.excluded("radar_scan_speed", "numerical", raw.fixture.protected))
+assert(not exclusions.excluded("items", "graph", raw.fixture.protected))
+assert(not exclusions.excluded("all_icons", "misc", raw.fixture.protected))
+assert(customization.serialize(customization.parse(group_rule .. ";INCLUDE:" .. group_scope .. ":prototype/custom/protected")) == "")
 local state = customization.parse("EXCLUDE:graph/all:type/fixture;EXCLUDE:graph/entity:prototype/custom/protected;EXCLUDE:randomization/icons:prototype/custom/protected;EXCLUDE:randomization/items:prototype/custom/ordinary")
 assert(#state.warnings == 0)
 exclusions.initialize(state, raw, classes)
@@ -85,6 +98,7 @@ local cleared = customization.parse("EXCLUDE:all:type/fixture;INCLUDE:all:type/f
 assert(customization.serialize(cleared) == "")
 for _, source in pairs({
     "EXCLUDE:randomization/no-such-id:type/fixture",
+    "EXCLUDE:setting/no-such-setting:type/fixture",
     "EXCLUDE:all:bad/fixture",
     "EXCLUDE:numerical:prototype/custom/protected",
 }) do

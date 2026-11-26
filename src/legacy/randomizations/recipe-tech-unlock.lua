@@ -25,7 +25,14 @@ randomizations.recipe_tech_unlock = function(id)
                 if prereq.type == "technology" and prototype_exclusions.excluded("recipe_unlocks", prereq) then protected = true end
             end
         end
-        if node.type == "recipe-tech-unlock" and not protected then
+        local selected = node.type == "recipe-tech-unlock" and not protected
+        if selected and config.recipe_unlock_percent < 100 then
+            selected = rng.value(rng.key({
+                id = id .. "-selection",
+                prototype = node,
+            })) < config.recipe_unlock_percent / 100
+        end
+        if selected then
             table.insert(unlock_sort, node)
             local prev_num_prereqs_for_this_node = 0
             for _, prereq in pairs(node.prereqs) do

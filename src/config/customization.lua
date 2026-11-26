@@ -3,29 +3,14 @@ local spec = require("src/config/spec")
 local localised_text = require("src/localisation/localised-text")
 local tuning = require("src/lib/random/tuning")
 local graph_tuning = require("src/config/graph-tuning")
+local legacy_tuning = require("src/config/legacy-graph-tuning")
 local prototype_exclusions = require("src/config/prototype-exclusions")
+local setting_groups = require("src/config/setting-groups")
 
 local customization = {}
 
-customization.setting_name = function(info)
-    if type(info.setting) == "table" then
-        return info.setting.name
-    elseif type(info.setting) == "string" and info.setting ~= "none" then
-        return info.setting
-    end
-end
-
-customization.groups = {}
-for id, info in pairs(spec) do
-    local name = customization.setting_name(info)
-    if info.category == "numerical" and name ~= nil then
-        customization.groups[name] = customization.groups[name] or {}
-        table.insert(customization.groups[name], id)
-    end
-end
-for _, members in pairs(customization.groups) do
-    table.sort(members)
-end
+customization.setting_name = setting_groups.setting_name
+customization.groups = setting_groups.members
 
 local function target_info(state, target)
     local name = string.match(target, "^setting/(.+)$")
@@ -35,8 +20,8 @@ local function target_info(state, target)
         end
         return state.settings, name
     end
-    if spec[target] == nil or spec[target].category ~= "numerical" then
-        return nil, "Unknown or unsupported numerical randomization: " .. target, localised_text.get("propertyrandomizer-warning.unknown-randomization", target)
+    if legacy_tuning.targets[target] == nil and (spec[target] == nil or spec[target].category ~= "numerical") then
+        return nil, "Unknown or unsupported randomization: " .. target, localised_text.get("propertyrandomizer-warning.unknown-randomization", target)
     end
     return state.randomizations, target
 end
@@ -134,12 +119,15 @@ customization.parse = function(text)
                 if target == nil then
                     warning = "Expected PARAM:target.parameter=value"
                     warning_locale = localised_text.get("propertyrandomizer-warning.parameter-syntax")
-                elseif not tuning.valid_value(parameter, value) and value ~= "inherit" then
-                    warning = "Unknown parameter or invalid value: " .. parameter .. "=" .. value
-                    warning_locale = localised_text.get("propertyrandomizer-warning.parameter-value", parameter, value)
-                elseif tuning.parameters[parameter] == nil then
-                    warning = "Unknown parameter: " .. parameter
-                    warning_locale = localised_text.get("propertyrandomizer-warning.parameter-unknown", parameter)
+                else
+                    local schema = legacy_tuning.targets[target] ~= nil and legacy_tuning or tuning
+                    if schema.parameters[parameter] == nil or (schema == legacy_tuning and not schema.supports(target, parameter)) then
+                        warning = "Unknown parameter: " .. parameter
+                        warning_locale = localised_text.get("propertyrandomizer-warning.parameter-unknown", parameter)
+                    elseif value ~= "inherit" and not schema.valid_value(parameter, value) then
+                        warning = "Unknown parameter or invalid value: " .. parameter .. "=" .. value
+                        warning_locale = localised_text.get("propertyrandomizer-warning.parameter-value", parameter, value)
+                    end
                 end
             elseif instruction ~= "ON" and instruction ~= "OFF" and instruction ~= "INHERIT" then
                 warning = "Unrecognized instruction: " .. instruction
@@ -215,7 +203,8 @@ customization.serialize = function(state)
             if fields.enabled ~= nil then
                 table.insert(instructions, (fields.enabled == true and "ON:" or "OFF:") .. target)
             end
-            for _, field in pairs(fields_to_emit or parameters) do
+            local legacy_target = prefix == "" and legacy_tuning.targets[name] or nil
+            for _, field in pairs(legacy_target ~= nil and legacy_target.fields or fields_to_emit or parameters) do
                 if fields[field] ~= nil then
                     table.insert(instructions, "PARAM:" .. target .. "." .. field .. "=" .. fields[field])
                 end

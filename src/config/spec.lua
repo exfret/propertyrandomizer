@@ -1,11 +1,5 @@
--- Randomizations not in the spec:
---  * Technology randomization
---  * Recipe randomization
---  * Recipe tech unlock randomization
---  * Item randomization
---
--- The above need to be done in a certain order, which is why they are separated from the other randomizations
--- They are all toggleable directly from the settings rather than using overrides
+-- The pipeline schedules the four graph randomizations explicitly and in order.
+-- Their startup controls and individual overrides are defined in legacy-graph-tuning.lua.
 
 local spec = {
 ----------------------------------------------------------------------
