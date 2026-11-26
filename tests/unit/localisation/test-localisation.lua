@@ -14,6 +14,7 @@ local function validate(value, depth)
         end
     else
         assert(type(value) == "string", "prototype locale must contain strings or tables")
+        assert(#value <= 200, "prototype locale literal too long")
     end
 end
 local parts = {}
@@ -35,6 +36,37 @@ assert(flatten(joined) == table.concat((function()
     return numbers
 end)(), ", "), "wide locale lists must retain their order")
 
+-- Each item that places the same entity borrows its description with a trailing newline.
+local placed = {
+    localised_description = {
+        "",
+        "Shared text",
+    },
+}
+local first_description = locale.find_localised_description(placed, {with_newline = true})
+for index = 2, 82 do
+    locale.find_localised_description(placed, {with_newline = true})
+end
+validate(first_description)
+assert(flatten(first_description) == "Shared text\n")
+assert(flatten(placed.localised_description) == "Shared text")
+
+-- A full concatenation or literal still has room for a newline in a separate node.
+local full = {""}
+for index = 1, 20 do
+    table.insert(full, tostring(index))
+end
+local full_descriptions = {
+    full,
+    string.rep("x", 200),
+}
+for _, original in pairs(full_descriptions) do
+    local owner = {localised_description = original}
+    local with_newline = locale.find_localised_description(owner, {with_newline = true})
+    validate(with_newline)
+    assert(flatten(with_newline) == flatten(original) .. "\n")
+end
+
 -- The startup crash involved a translated technology-modifier addon reaching this helper.
 defines = {prototypes = {fixture = {fixture = true}}}
 local prototype = {type = "fixture", name = "sample", localised_description = "Original description"}
@@ -42,7 +74,8 @@ locale.create_localised_description(prototype, 1.2, "fixture", {
     addons = text.get("fixture.addon", text.get("fixture.modifier")),
 })
 validate(prototype.localised_description)
-assert(prototype.localised_description[5][2][1] == "fixture.addon")
+local annotated = prototype.localised_description
+assert(annotated[#annotated][2][1] == "fixture.addon")
 for index = 1, 40 do
     locale.create_localised_description(prototype, 1.2, "fixture", {addons = " (plain addon)"})
 end

@@ -173,22 +173,27 @@ function locale_utils.find_localised_description(prototype, extra_params)
         with_newline = true
     end
 
-    if prototype.localised_description ~= nil then
-        if with_newline then
-            -- Add the newline
-            if type(prototype.localised_description) == "table" then
-                if prototype.localised_description[1] == "" then
-                    table.insert(prototype.localised_description, "\n")
-                    return prototype.localised_description
-                else
-                    return {"", prototype.localised_description, "\n"}
-                end
-            else
-                return prototype.localised_description .. "\n"
-            end
-        else
-            return prototype.localised_description
+    local description = prototype.localised_description
+    if description ~= nil then
+        if not with_newline then
+            return description
         end
+
+        -- Several items may use this prototype's description.
+        -- Copy a concatenation with room for the newline so repeated annotations stay shallow.
+        if type(description) == "table" and description[1] == "" and #description <= 20 then
+            local result = {}
+            for index = 1, #description do
+                result[index] = description[index]
+            end
+            table.insert(result, "\n")
+            return result
+        end
+        return {
+            "",
+            description,
+            "\n",
+        }
     end
 
     -- Find base class
