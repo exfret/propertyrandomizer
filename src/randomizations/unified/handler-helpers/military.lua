@@ -168,11 +168,7 @@ local function weakened_family(root, health_factor, damage_factor, start)
                 copy.absorptions_to_join_attack[pollutant] = military.round_cost(cost * health_factor)
             end
         end
-        add_description_line(copy, {
-            "propertyrandomizer-description.military-rebalance",
-            string.format("%.3g", health_factor),
-            string.format("%.3g", damage_factor),
-        })
+        add_description_line(copy, {"propertyrandomizer-description.military-rebalance"})
         local _, deliveries = common.retarget_created_entities(copy, retargets, copy_name)
         for _, delivery in pairs(deliveries) do
             table.insert(copies, delivery)
@@ -520,11 +516,7 @@ rebalance.apply = function()
                     end
                     local change = "health x" .. string.format("%.3g", health_factor) .. ", damage x" .. string.format("%.3g", damage_factor)
                     if not is_copied then
-                        add_description_line(unit, {
-                            "propertyrandomizer-description.military-rebalance",
-                            string.format("%.3g", health_factor),
-                            string.format("%.3g", damage_factor),
-                        })
+                        add_description_line(unit, {"propertyrandomizer-description.military-rebalance"})
                     end
                     log("Military rebalance: " .. unit_name .. " " .. change .. " (health " .. old_health .. " -> " .. unit.max_health .. "), spawning in " .. table.concat(slot_names, ", ") .. " away from " .. home_spawner .. " (evolution " .. string.format("%.2f", home_evolution) .. ")")
                 end
