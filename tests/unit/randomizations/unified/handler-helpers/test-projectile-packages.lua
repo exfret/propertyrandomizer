@@ -13,7 +13,8 @@ package.loaded["src/prototypes/categories"] = {
     },
 }
 package.loaded["src/config/graph-customization"] = {selected = function() return true end}
-package.loaded["src/localisation/locale"] = {find_localised_name = function(p) return p.localised_name or p.name end}
+local locale = require("src/localisation/locale")
+locale.find_localised_name = function(prototype) return prototype.localised_name or prototype.name end
 local packages = require("src/randomizations/unified/handler-helpers/projectile-packages")
 local gutils = require("src/lib/graph/graph-utils")
 local ctx = require("src/logic/contexts/contexts")

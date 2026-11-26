@@ -118,7 +118,12 @@ randomizations.beacon_profiles = function(id)
         end
 
         if change > 1 and profile_group.description ~= nil then
-            beacon.localised_description = {"", locale_utils.find_localised_description(beacon), "\n[color=red]", profile_group.description, "[/color]"}
+            locale_utils.add_description_modification(beacon, {
+                "",
+                "\n[color=red]",
+                profile_group.description,
+                "[/color]",
+            })
         end
 
         beacon.profile = profile

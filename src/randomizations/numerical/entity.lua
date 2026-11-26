@@ -617,14 +617,14 @@ randomizations.base_effect = function (id)
         end
 
         if gained_positive_effect then
-            entity.localised_description = {"", locale_utils.find_localised_description(entity), {"propertyrandomizer-status.base-effect-green"}}
+            locale_utils.add_description_modification(entity, {"propertyrandomizer-status.base-effect-green"})
         elseif gained_negative_effect then
-            entity.localised_description = {"", locale_utils.find_localised_description(entity), {"propertyrandomizer-status.base-effect-red"}}
+            locale_utils.add_description_modification(entity, {"propertyrandomizer-status.base-effect-red"})
         end
         if lost_positive_effect then
-            entity.localised_description = {"", locale_utils.find_localised_description(entity), {"propertyrandomizer-status.missing-base-effect-red"}}
+            locale_utils.add_description_modification(entity, {"propertyrandomizer-status.missing-base-effect-red"})
         elseif lost_negative_effect then
-            entity.localised_description = {"", locale_utils.find_localised_description(entity), {"propertyrandomizer-status.missing-base-effect-green"}}
+            locale_utils.add_description_modification(entity, {"propertyrandomizer-status.missing-base-effect-green"})
         end
         if factor ~= -1 then
             locale_utils.create_localised_description(entity, factor, id, { flipped = dir < 0 })
@@ -1622,7 +1622,11 @@ randomizations.inserter_filter = function(id)
             if has_filter then
                 description = {"propertyrandomizer-status.filter-installed"}
             end
-            inserter.localised_description = {"", locale_utils.find_localised_description(inserter), "\n", description}
+            locale_utils.add_description_modification(inserter, {
+                "",
+                "\n",
+                description,
+            })
         end
 
         if has_filter then
@@ -2521,7 +2525,7 @@ randomizations.module_slots = function(id)
                             entity.effect_receiver.uses_module_effects = false
                             entity.effect_receiver.uses_beacon_effects = false
                             entity.module_slots = 0
-                            entity.localised_description = {"", locale_utils.find_localised_description(entity), {"propertyrandomizer-status.module-incompatible-red"}}
+                            locale_utils.add_description_modification(entity, {"propertyrandomizer-status.module-incompatible-red"})
                         else
                             local old_module_slots = entity.module_slots
 
@@ -2554,7 +2558,7 @@ randomizations.module_slots = function(id)
                             data_type = "uint16",
                         })
                         entity.allowed_effects = get_allowed_effects(entity)
-                        entity.localised_description = {"", locale_utils.find_localised_description(entity), {"propertyrandomizer-status.module-slots-green"}}
+                        locale_utils.add_description_modification(entity, {"propertyrandomizer-status.module-slots-green"})
                     end
                 end
             end
@@ -2995,7 +2999,7 @@ randomizations.resistances = function(id)
         table.insert(damage_type_names, name)
     end
     local apply_resistance_description = function (entity)
-        entity.localised_description = {"", locale_utils.find_localised_description(entity), {"propertyrandomizer-status.random-damage-resistances-red"}}
+        locale_utils.add_description_modification(entity, {"propertyrandomizer-status.random-damage-resistances-red"})
     end
 
     -- In a cruel twist of fate, some entities share a reference to the same resistances table

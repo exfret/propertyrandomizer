@@ -37,8 +37,8 @@ package.loaded["src/logic/builders/acquisition"] = {
         return {}
     end,
 }
-package.loaded["src/localisation/locale"] = {find_localised_name = function(prot) return prot.localised_name or prot.name end}
-package.loaded["src/localisation/localised-text"] = {}
+local locale = require("src/localisation/locale")
+locale.find_localised_name = function(prototype) return prototype.localised_name or prototype.name end
 package.loaded["src/lib/random/rng"] = {
     key = function() return "test" end,
     shuffle = function() end,

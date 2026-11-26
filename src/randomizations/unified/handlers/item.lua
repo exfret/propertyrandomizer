@@ -754,9 +754,8 @@ item.reflect = function(graph, head_to_base, head_to_handler)
                 -- Whatever replaces coal always becomes a fuel of coal's category, so it still fuels what coal did (first pass relies on this, see dutils.replacement_gets_fuel)
                 -- First pass only puts items there (its pair_ok)
                 if position.type == "item" and identity.type == "item" and dutils.replacement_gets_fuel(slot_item.name) then
-                    local description = locale_utils.find_localised_description(trav_item)
                     if dutils.give_replacement_fuel(trav_item) then
-                        trav_item.localised_description = {"", description, {"propertyrandomizer-status.combustible-green"}}
+                        locale_utils.add_description_modification(trav_item, {"propertyrandomizer-status.combustible-green"})
                     end
                     -- A planet's copy of coal (independent deposits, src/prototypes/duplicates/deposit-copies.lua) is named by its material and planet
                     local place = slot_item.name

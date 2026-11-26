@@ -95,7 +95,7 @@ randomizations.inserter_offsets = function(id)
                     new_insert_x, new_insert_y = round(rotated_insert_vector[1]), round(rotated_insert_vector[2])
                 end
                 if new_pickup_x ~= 0 or new_insert_x ~= -new_pickup_x or new_insert_y ~= -new_pickup_y then
-                    inserter.localised_description = {"", locale_utils.find_localised_description(inserter), {"propertyrandomizer-status.offset-red"}}
+                    locale_utils.add_description_modification(inserter, {"propertyrandomizer-status.offset-red"})
                 end
             end
 
@@ -104,7 +104,7 @@ randomizations.inserter_offsets = function(id)
             new_arm_length = math.max(pickup_distance, insert_distance)
 
             if randomize_stretch and math.abs(pickup_distance - insert_distance) > 0.5 then
-                inserter.localised_description = {"", locale_utils.find_localised_description(inserter), {"propertyrandomizer-status.stretchy-red"}}
+                locale_utils.add_description_modification(inserter, {"propertyrandomizer-status.stretchy-red"})
             end
             locale_utils.create_localised_description(inserter, new_arm_length / old_arm_length, id)
 
@@ -209,7 +209,7 @@ randomizations.mining_drill_offsets = function(id)
                     new_place_vector[axis] = new_place_vector[axis] - 0.2 * direction[axis]
                 end
                 if new_place_vector[1] ~= old_place_vector[1] or new_place_vector[2] ~= old_place_vector[2] then
-                    mining_drill.localised_description = {"", locale_utils.find_localised_description(mining_drill), {"propertyrandomizer-status.misaligned-red"}}
+                    locale_utils.add_description_modification(mining_drill, {"propertyrandomizer-status.misaligned-red"})
                 end
                 mining_drill.vector_to_place_result = new_place_vector
             end

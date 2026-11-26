@@ -20,7 +20,6 @@ local dutils = require("src/prototypes/data-utils")
 local deposit_copies = require("src/prototypes/duplicates/deposit-copies")
 local gutils = require("src/lib/graph/graph-utils")
 local locale = require("src/localisation/locale")
-local localised_text = require("src/localisation/localised-text")
 local rng = require("src/lib/random/rng")
 local wild = require("src/prototypes/entities/wild-entities")
 local context_costs = require("src/cost/context-costs")
@@ -1865,17 +1864,6 @@ local function mined_item_names(prototype)
     return item_names
 end
 
--- A spoof placer's description: the entity it now places (rich text shows its icon), then the item's own description
--- randomizations.fixes later puts the entity's own description (with any stat changes) in front
-local function places_description(old_item, entity_prot)
-    local places = {"propertyrandomizer-entity.places", "[entity=" .. entity_prot.name .. "]", locale.find_localised_name(entity_prot)}
-    if old_item.localised_description ~= nil then
-        return {"", places, "\n", table.deepcopy(old_item.localised_description)}
-    end
-    -- Not every item has a description, so leave it out rather than show a missing key
-    return {"", places, {"?", {"", "\n", {"item-description." .. old_item.name}}, ""}}
-end
-
 -- The planet an autoplace base's room is (see lookups.rooms)
 -- Logic only finds entities autoplaced in planet rooms (lutils.check_in_room), so every autoplace slot is on one
 local function base_planet_name(graph, base)
@@ -1911,14 +1899,6 @@ local function made_by_description(graph, base)
         verb = "firing"
     end
     return {"propertyrandomizer-entity." .. verb, "[item=" .. owner_name .. "]", locale.find_localised_name(dutils.get_prot("item", owner_name))}
-end
-
--- A prototype's description with a line in front, leaving out its own description if it has none rather than show a missing key
-local function with_description_line(prototype, description_key, line)
-    if prototype.localised_description ~= nil then
-        return {"", line, "\n", table.deepcopy(prototype.localised_description)}
-    end
-    return {"", line, {"?", {"", "\n", {description_key .. "." .. prototype.name}}, ""}}
 end
 
 entity.reflect = function(graph, head_to_base, head_to_handler)
@@ -2131,7 +2111,11 @@ entity.reflect = function(graph, head_to_base, head_to_handler)
             common.set_placed_entity(item, entity_prot)
             -- An item that places an entity is named after it unless it has a name of its own (see ItemPrototype), so the item's own name is pinned down
             item.localised_name = table.deepcopy(locale.find_localised_name(old_item))
-            item.localised_description = places_description(old_item, entity_prot)
+            locale.add_description_modification(item, {
+                "propertyrandomizer-entity.places",
+                "[entity=" .. entity_prot.name .. "]",
+                locale.find_localised_name(entity_prot),
+            }, {prepend = true})
             for _, prefix in pairs(common.item_icon_prefixes) do
                 local layers = common.icon_layers(old_item, prefix)
                 if layers ~= nil then
@@ -2313,9 +2297,9 @@ entity.reflect = function(graph, head_to_base, head_to_handler)
     for entity_name, base_key in pairs(salvaged) do
         local entity_prot = dutils.get_prot("entity", entity_name)
         local salvage = add_salvage_item(entity_name, salvage_description(entity_prot))
-        entity_prot.localised_description = with_description_line(entity_prot, "entity-description", {
+        locale.add_description_modification(entity_prot, {
             "propertyrandomizer-entity.found-in-wild", "[item=" .. salvage.name .. "]", locale.find_localised_name(salvage),
-        })
+        }, {prepend = true})
         log("Entity randomization: " .. entity_name .. " is found in the wild where " .. graph.nodes[base_key].entity .. " was, and mined for " .. salvage.name)
     end
 
@@ -2421,11 +2405,11 @@ entity.reflect = function(graph, head_to_base, head_to_handler)
         data:extend({chunk})
         local host = dutils.get_prot("entity", base.death_host)
         death_slots.append(host, {type = "create-asteroid-chunk", asteroid_name = chunk.name})
-        host.localised_description = with_description_line(host, "entity-description", {
+        locale.add_description_modification(host, {
             "propertyrandomizer-entity.asteroid-reward",
             "[item=" .. salvage.name .. "]",
             locale.find_localised_name(salvage),
-        })
+        }, {prepend = true})
         table.insert(farm_report, "asteroid salvage: " .. entity_name .. ", from " .. base.death_host)
     end
     for host_name, package in pairs(death_packages) do
@@ -2435,7 +2419,10 @@ entity.reflect = function(graph, head_to_base, head_to_handler)
         death_slots.append(host, {type = "nested-result", action = action})
         host.propertyrandomizer_death_payload = action
         host.propertyrandomizer_death_budget = death_budgets[host_name]
-        host.localised_description = with_description_line(host, "entity-description", {"propertyrandomizer-entity.death-payload", locale.find_localised_name(package.look)})
+        locale.add_description_modification(host, {
+            "propertyrandomizer-entity.death-payload",
+            locale.find_localised_name(package.look),
+        }, {prepend = true})
         log("Entity randomization: killing " .. host_name .. " activates payload " .. package.id)
     end
 
@@ -2457,7 +2444,10 @@ entity.reflect = function(graph, head_to_base, head_to_handler)
             if base.death_spoof then
                 local host = dutils.get_prot("entity", base.death_host)
                 death_slots.append(host, death_slots.create(occupant))
-                host.localised_description = with_description_line(host, "entity-description", {"propertyrandomizer-entity.dying", occupant_line})
+                locale.add_description_modification(host, {
+                    "propertyrandomizer-entity.dying",
+                    occupant_line,
+                }, {prepend = true})
             elseif base.projectile_package ~= nil then
                 packages.replace_with_building(projectile_packages[base.projectile_package], occupant, "propertyrandomizer-package-building-" .. base.projectile_package)
                 package_assignments[base.projectile_package] = false
@@ -2473,7 +2463,10 @@ entity.reflect = function(graph, head_to_base, head_to_handler)
             elseif base.acq_kind == "capture" then
                 local spawner = dutils.get_prot("entity", owner_name)
                 spawner.captured_spawner_entity = occupant
-                spawner.localised_description = with_description_line(spawner, "entity-description", {"propertyrandomizer-entity.capture-makes", occupant_line})
+                locale.add_description_modification(spawner, {
+                    "propertyrandomizer-entity.capture-makes",
+                    occupant_line,
+                }, {prepend = true})
             else
                 local holder_key = base.acq_kind .. ":" .. owner_name
                 if holder_retargets[holder_key] == nil then
@@ -2556,12 +2549,10 @@ entity.reflect = function(graph, head_to_base, head_to_handler)
         for _, line in pairs(retarget.lines) do
             table.insert(parts, {"propertyrandomizer-entity." .. makes_lead(retarget.kind), line})
         end
-        local lines = localised_text.join(parts, "\n")
-        local description_key = "item-description"
-        if retarget.kind == "dying" then
-            description_key = "entity-description"
-        end
-        holder.localised_description = with_description_line(holder, description_key, lines)
+        locale.add_description_modification(holder, parts, {
+            prepend = true,
+            batch = true,
+        })
         -- It keeps its own look, with what it makes now as a badge, like a spoof placer
         if retarget.badge ~= nil then
             for _, prefix in pairs(common.item_icon_prefixes) do
@@ -2582,7 +2573,7 @@ entity.reflect = function(graph, head_to_base, head_to_handler)
     end
     -- Puts a line in front of an item's description, and a badge on its icons (it keeps its own look, like a spoof placer)
     local function mark_item(item, line, badge_look)
-        item.localised_description = with_description_line(item, "item-description", line)
+        locale.add_description_modification(item, line, {prepend = true})
         local badge = common.icon_layers(badge_look, "")
         if badge ~= nil then
             for _, prefix in pairs(common.item_icon_prefixes) do

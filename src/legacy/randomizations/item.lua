@@ -989,7 +989,7 @@ randomizations.item_new = function(id)
         if old_item.name == "coal" then
             -- TODO: Need to do something special if this is the only non-chemical fuel for something...
             if #dutils.fuel_categories(item_prototype) == 0 then
-                item_prototype.localised_description = {"", locale_utils.find_localised_description(item_prototype), {"propertyrandomizer-status.combustible-green"}}
+                locale_utils.add_description_modification(item_prototype, {"propertyrandomizer-status.combustible-green"})
             end
 
             if not dutils.has_fuel_category(item_prototype, "chemical") then

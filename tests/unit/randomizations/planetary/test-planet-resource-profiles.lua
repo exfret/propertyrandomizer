@@ -91,6 +91,16 @@ add(planet.type, "fixture-planet-copy", clone)
 local original = table.deepcopy(data.raw)
 local result = profiles.execute()
 assert(result[planet.name].size ~= result[clone.name].size)
+local function find_text(value, key)
+    if value == key then return value end
+    if type(value) == "table" then
+        if value[1] == key then return value end
+        for _, child in pairs(value) do
+            local match = find_text(child, key)
+            if match ~= nil then return match end
+        end
+    end
+end
 for name, profile in pairs(result) do
     local current = data.raw.planet[name]
     local baseline = original.planet[name]
@@ -101,8 +111,9 @@ for name, profile in pairs(result) do
         assert(math.abs(after.frequency / (before.frequency or 1) - profile.frequency) < 1e-12)
         assert(math.abs(after.richness / (before.richness or 1) - profile.richness) < 1e-12)
     end
-    assert(current.localised_description[2] == "Existing description")
-    assert(current.localised_description[4][5] == string.format("%.2f", profile.size))
+    assert(find_text(current.localised_description, "Existing description"))
+    local detail = find_text(current.localised_description, "propertyrandomizer-resource-profile.description")
+    assert(detail[5] == string.format("%.2f", profile.size))
     assert(current.map_gen_settings.autoplace_controls[terrain.name].size == 0.5)
     assert(current.map_gen_settings.autoplace_settings.entity.settings[custom.name].richness == 2 * profile.richness)
 end

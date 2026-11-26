@@ -1,6 +1,7 @@
 -- TODO: Review fork of raiguard flib mod, which accounts for a couple rules that I don't; add them to this file
 
 local constants = require("src/config/constants")
+local modifications = require("src/localisation/description-modifications")
 
 local locale_utils = {}
 
@@ -175,6 +176,13 @@ function locale_utils.find_localised_description(prototype, extra_params)
 
     local description = prototype.localised_description
     if description ~= nil then
+        if extra_params.with_leading_newline == true then
+            return {
+                "",
+                "\n",
+                description,
+            }
+        end
         if not with_newline then
             return description
         end
@@ -206,9 +214,46 @@ function locale_utils.find_localised_description(prototype, extra_params)
 
     if with_newline then
         return {"?", {"", {base_class .. "-description." .. prototype.name}, "\n"}, ""}
+    elseif extra_params.with_leading_newline == true then
+        return {
+            "?",
+            {
+                "",
+                "\n",
+                {base_class .. "-description." .. prototype.name},
+            },
+            "",
+        }
     else
         return {"?", {base_class .. "-description." .. prototype.name}, ""}
     end
+end
+
+function locale_utils.add_description_modification(prototype, line, options)
+    options = options or {}
+    local base = options.base or prototype.localised_description
+    local prepend = options.prepend == true
+    local separator = base ~= nil and (prepend or options.newline == true)
+    if base == nil then
+        -- An implicit description contributes a separator only when its translation exists.
+        base = locale_utils.find_localised_description(prototype, {
+            with_newline = options.newline == true,
+            with_leading_newline = prepend,
+        })
+    end
+    local lines = options.batch and line or {line}
+    prototype.localised_description = modifications.add(base, lines, prepend, separator)
+    return prototype.localised_description
+end
+
+function locale_utils.inherit_description(item, placed)
+    local base = placed.localised_description
+    local separator = base ~= nil
+    if base == nil then
+        base = locale_utils.find_localised_description(placed, {with_newline = true})
+    end
+    item.localised_description = modifications.inherit(base, separator, item.localised_description)
+    return item.localised_description
 end
 
 local lerp = function(v1, v2, t)
@@ -325,8 +370,6 @@ function locale_utils.create_localised_description(prototype, factor, id, extra_
         end
     end
 
-    -- Started to hit a recursion limit, how embarrassing
-    local inner_localised_description = locale_utils.find_localised_description(prototype, {with_newline = true})
     local percentage = locale_utils.create_tooltip(factor, {flipped = flipped, round_more = round_more, mul_std = mul_std})
     local description = {"propertyrandomizer-tooltip." .. id}
     -- A note replaces the percentage line for a change no percentage can express, in the best-change color
@@ -340,21 +383,12 @@ function locale_utils.create_localised_description(prototype, factor, id, extra_
     else
         addon_text = addons .. "[/color]"
     end
-    if inner_localised_description[1] == "" and #inner_localised_description <= 17 then
-        prototype.localised_description = { "" }
-        for i = 2, #inner_localised_description do
-            prototype.localised_description[i] = inner_localised_description[i]
-        end
-        table.insert(prototype.localised_description, percentage)
-        table.insert(prototype.localised_description, description)
-        table.insert(prototype.localised_description, addon_text)
-    else
-        prototype.localised_description = {
-            "", inner_localised_description, percentage, description, addon_text,
-        }
-    end
-
-    return prototype.localised_description
+    return locale_utils.add_description_modification(prototype, {
+        "",
+        percentage,
+        description,
+        addon_text,
+    }, {newline = true})
 end
 
 function locale_utils.capitalize(str)

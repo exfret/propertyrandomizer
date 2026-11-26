@@ -16,9 +16,7 @@ package.loaded["src/lib/random/randnum"] = {
 package.loaded["src/config/prototype-exclusions"] = {
     excluded = function(_, _, prototype) return prototype.excluded == true end,
 }
-package.loaded["src/localisation/locale"] = {
-    find_localised_description = function(prototype) return prototype.localised_description or "original" end,
-}
+defines = {prototypes = {item = {module = true}}}
 bit32 = {
     bxor = function(a, b) return (a ~ b) & 0xFFFFFFFF end,
     lshift = function(a, n) return (a << n) & 0xFFFFFFFF end,

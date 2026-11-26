@@ -30,6 +30,14 @@ local function flatten(value)
     for index = 2, #value do result = result .. flatten(value[index]) end
     return result
 end
+local function count_key(value, key)
+    if type(value) ~= "table" then return 0 end
+    local count = value[1] == key and 1 or 0
+    for index = 2, #value do
+        count = count + count_key(value[index], key)
+    end
+    return count
+end
 assert(flatten(joined) == table.concat((function()
     local numbers = {}
     for index = 1, 1000 do numbers[index] = tostring(index) end
@@ -74,10 +82,21 @@ locale.create_localised_description(prototype, 1.2, "fixture", {
     addons = text.get("fixture.addon", text.get("fixture.modifier")),
 })
 validate(prototype.localised_description)
-local annotated = prototype.localised_description
-assert(annotated[#annotated][2][1] == "fixture.addon")
-for index = 1, 40 do
-    locale.create_localised_description(prototype, 1.2, "fixture", {addons = " (plain addon)"})
+assert(count_key(prototype.localised_description, "fixture.addon") == 1)
+for index = 2, 10 do
+    locale.create_localised_description(prototype, 1.2, "fixture-" .. index, {addons = " (plain addon)"})
+end
+local marker = "propertyrandomizer-description.more"
+local change = "propertyrandomizer-description.modification"
+assert(count_key(prototype.localised_description, change) == 10)
+assert(count_key(prototype.localised_description, marker) == 0)
+local capped = locale.create_localised_description(prototype, 1.2, "fixture-11")
+assert(capped[#capped][1] == marker)
+assert(count_key(capped, "propertyrandomizer-tooltip.fixture-10") == 1)
+assert(count_key(capped, "propertyrandomizer-tooltip.fixture-11") == 0)
+assert(count_key(capped, change) == 10 and count_key(capped, marker) == 1)
+for index = 12, 135 do
+    assert(locale.add_description_modification(prototype, tostring(index)) == capped)
 end
 validate(prototype.localised_description)
 
@@ -85,9 +104,57 @@ validate(prototype.localised_description)
 local noted = {type = "fixture", name = "noted", localised_description = "Original description"}
 locale.create_localised_description(noted, 1, "fixture", {note = text.get("fixture.note")})
 validate(noted.localised_description)
-local noted_parts = noted.localised_description
-assert(noted_parts[#noted_parts - 1][1] == "fixture.note", "the note takes the property name's place")
-assert(not string.find(noted_parts[#noted_parts - 2], "%%"), "a note has no percentage")
+assert(count_key(noted.localised_description, "fixture.note") == 1, "the note takes the property name's place")
+assert(not string.find(flatten(noted.localised_description), "%%"), "a note has no percentage")
+
+-- A placing item shares one allowance across both descriptions and keeps both original texts.
+local source = {localised_description = "Entity"}
+local item = {localised_description = "Item"}
+for index = 1, 7 do
+    locale.add_description_modification(source, "E" .. index, {newline = true})
+    locale.add_description_modification(item, "I" .. index, {newline = true})
+end
+local combined = locale.inherit_description(item, source)
+assert(flatten(combined) == "Entity\nE1\nE2\nE3\nE4\nE5\nE6\nE7\nItem\nI1\nI2\nI3")
+assert(count_key(combined, change) == 10 and count_key(combined, marker) == 1)
+assert(combined[#combined][1] == marker)
+assert(count_key(source.localised_description, change) == 7 and count_key(source.localised_description, marker) == 0)
+assert(locale.add_description_modification(item, "Later") == combined)
+validate(combined)
+
+-- A prepended batch can use only the remaining slots, even on a copy of a wide original description.
+local wide = {localised_description = joined}
+for index = 1, 8 do
+    locale.add_description_modification(wide, "A" .. index, {newline = true})
+end
+local copy = {localised_description = wide.localised_description}
+local prefixed = locale.add_description_modification(copy, {
+    "first",
+    "second",
+    "third",
+}, {
+    batch = true,
+    prepend = true,
+})
+assert(flatten(prefixed) == "first\nsecond\n" .. flatten(wide.localised_description))
+assert(count_key(prefixed, change) == 10 and count_key(prefixed, marker) == 1)
+assert(count_key(wide.localised_description, change) == 8 and count_key(wide.localised_description, marker) == 0)
+assert(locale.add_description_modification(copy, "fourth", {prepend = true}) == prefixed)
+validate(prefixed)
+
+-- A translated item and its annotated fallback have independent space for a new line.
+local fallback = {
+    localised_description = {
+        "?",
+        {"fixture.item"},
+        capped,
+    },
+}
+local alternatives = locale.add_description_modification(fallback, "New line", {newline = true})
+assert(alternatives[1] == "?" and alternatives[3] == capped)
+assert(count_key(alternatives[2], change) == 1 and count_key(alternatives[2], marker) == 0)
+assert(flatten(alternatives[2]) == "\nNew line")
+validate(alternatives)
 
 local invalid = customization.parse("ON:unknown_randomization;PARAM:belt_speed.range=invalid")
 assert(#invalid.warnings == 2 and #invalid.localised_warnings == 2)

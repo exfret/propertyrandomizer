@@ -6,6 +6,7 @@
 local rng = require("src/lib/random/rng")
 local wild = require("src/prototypes/entities/wild-entities")
 local lutils = require("src/logic/logic-utils")
+local locale = require("src/localisation/locale")
 
 local profiles = {}
 local dimensions = {
@@ -334,12 +335,11 @@ profiles.execute = function()
                     { "space-location-description." .. name },
                     "",
                 }
-                planet.localised_description = {
+                locale.add_description_modification(planet, {
                     "",
-                    original,
                     "\n\n",
                     profiles.description(profile),
-                }
+                }, {base = original})
                 results[name] = profile
                 log("Planet resource profile: " .. name .. " size=" .. profile.size .. " frequency=" .. profile.frequency .. " richness=" .. profile.richness .. " adjustments=" .. profile.adjustments .. " resources=" .. #entries)
             end

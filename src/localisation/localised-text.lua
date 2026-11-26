@@ -14,15 +14,7 @@ text.get = function(key, ...)
 end
 
 -- Group wide lists without exceeding LocalisedString's 20-parameter limit.
-text.join = function(parts, separator)
-    local pieces = {}
-    for index = 1, #parts do
-        local part = parts[index]
-        if index > 1 then
-            table.insert(pieces, separator or "")
-        end
-        table.insert(pieces, part)
-    end
+text.concat = function(pieces)
     while #pieces > 20 do
         local groups = {}
         for index = 1, #pieces, 20 do
@@ -39,6 +31,20 @@ text.join = function(parts, separator)
         table.insert(result, pieces[index])
     end
     return result
+end
+
+text.join = function(parts, separator)
+    if separator == nil or separator == "" then
+        return text.concat(parts)
+    end
+    local pieces = {}
+    for index = 1, #parts do
+        if index > 1 then
+            table.insert(pieces, separator)
+        end
+        table.insert(pieces, parts[index])
+    end
+    return text.concat(pieces)
 end
 
 -- Reasons retain readable English diagnostics for logs, alongside the player-facing locale.

@@ -222,12 +222,10 @@ packages.clear = function(destination)
     local holder = dutils.get_prot(destination.is_entity and "entity" or "item", destination.owner)
     local _, ammo = action_of(holder, destination.is_entity)
     ammo.action = nil
-    holder.localised_description = {
-        "",
-        {"propertyrandomizer-entity.empty-package"},
-        "\n",
-        holder.localised_description or "",
-    }
+    locale.add_description_modification(holder, {"propertyrandomizer-entity.empty-package"}, {
+        prepend = true,
+        base = holder.localised_description or "",
+    })
 end
 
 packages.install = function(destination, donor, prefix)
@@ -236,15 +234,13 @@ packages.install = function(destination, donor, prefix)
     local action, copies = packages.copy_action(donor.action, current_entity, prefix)
     ammo.action = action
     if #copies > 0 then data:extend(copies) end
-    holder.localised_description = {
-        "",
-        {
-            "propertyrandomizer-entity.package-effect",
-            locale.find_localised_name(donor.look),
-        },
-        "\n",
-        holder.localised_description or "",
-    }
+    locale.add_description_modification(holder, {
+        "propertyrandomizer-entity.package-effect",
+        locale.find_localised_name(donor.look),
+    }, {
+        prepend = true,
+        base = holder.localised_description or "",
+    })
 end
 
 packages.replace_with_building = function(destination, entity_name, prefix)

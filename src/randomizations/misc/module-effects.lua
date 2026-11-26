@@ -82,10 +82,6 @@ randomizations.module_effects = function(id)
                 module.effect[effect] = sign * math.min(1000, math.max(0.0001, math.floor(magnitude * 10000) / 10000))
             end
         end
-        module.localised_description = {
-            "",
-            locale_utils.find_localised_description(module),
-            { "propertyrandomizer-status.reconfigured-red" },
-        }
+        locale_utils.add_description_modification(module, {"propertyrandomizer-status.reconfigured-red"})
     end
 end

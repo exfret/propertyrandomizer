@@ -274,7 +274,7 @@ randomizations.armor_resistances = function(id)
                 end
             end
             if old_flat_resistance_sum + old_p_resistance_sum > 0 then
-                armor.localised_description = {"", locale_utils.find_localised_description(armor), {"propertyrandomizer-status.changed-resistance-red"}}
+                locale_utils.add_description_modification(armor, {"propertyrandomizer-status.changed-resistance-red"})
             end
         end
     end
@@ -750,11 +750,11 @@ randomizations.spoil_spawn = function (id)
         end
         local now_spawns = item.spoil_to_trigger_result ~= nil
         if had_spawn and not now_spawns then
-            item.localised_description = {"", locale_utils.find_localised_description(item), {"propertyrandomizer-status.neutralized-green"}}
+            locale_utils.add_description_modification(item, {"propertyrandomizer-status.neutralized-green"})
         elseif not had_spawn and now_spawns then
-            item.localised_description = {"", locale_utils.find_localised_description(item), {"propertyrandomizer-status.infested-red"}}
+            locale_utils.add_description_modification(item, {"propertyrandomizer-status.infested-red"})
         elseif changed then
-            item.localised_description = {"", locale_utils.find_localised_description(item), {"propertyrandomizer-status.mutated-spoil-result-red"}}
+            locale_utils.add_description_modification(item, {"propertyrandomizer-status.mutated-spoil-result-red"})
         end
     end
 end

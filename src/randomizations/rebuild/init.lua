@@ -1531,8 +1531,7 @@ randomizations.fixes = function()
                                 end
                             end
                         end
-                        local desc = locale_utils.find_localised_description(entity, {with_newline = true})
-                        item.localised_description = {"", desc, item.localised_description}
+                        locale_utils.inherit_description(item, entity)
                     end
                     if item.place_as_equipment_result ~= nil then
                         -- Get the equipment
@@ -1544,13 +1543,11 @@ randomizations.fixes = function()
                                 end
                             end
                         end
-                        local desc = locale_utils.find_localised_description(equipment, {with_newline = true})
-                        item.localised_description = {"", desc, item.localised_description}
+                        locale_utils.inherit_description(item, equipment)
                     end
                     if item.place_as_tile ~= nil then
                         local tile = data.raw.tile[item.place_as_tile.result]
-                        local desc = locale_utils.find_localised_description(tile, {with_newline = true})
-                        item.localised_description = {"", desc, item.localised_description}
+                        locale_utils.inherit_description(item, tile)
                     end
                 end
             end

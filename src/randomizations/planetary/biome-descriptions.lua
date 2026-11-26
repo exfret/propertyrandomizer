@@ -1,8 +1,15 @@
 local locale = require("src/localisation/locale")
 local profiles = require("src/randomizations/planetary/biome-profiles")
-local text = require("src/localisation/localised-text")
 
 local descriptions = {}
+
+local function add_profiles(prototype, lines, base)
+    locale.add_description_modification(prototype, lines, {
+        base = base,
+        newline = true,
+        batch = true,
+    })
+end
 
 -- Use finished rules, including copies and postfixes, rather than the initial assignment report.
 descriptions.apply = function(raw, prototype_types)
@@ -21,7 +28,10 @@ descriptions.apply = function(raw, prototype_types)
                 end
             end
             if #parts > 0 then
-                changed[name] = {entity = entity, summary = text.join(parts, "\n")}
+                changed[name] = {
+                    entity = entity,
+                    lines = parts,
+                }
             end
         end
     end
@@ -30,16 +40,20 @@ descriptions.apply = function(raw, prototype_types)
         for _, item in pairs(raw[kind] or {}) do
             local entry = changed[item.place_result]
             if entry ~= nil and item.hidden ~= true and string.sub(item.name, 1, 4) ~= "old-" then
-                local prior = locale.find_localised_description(item)
+                local base
                 if item.localised_description == nil then
-                    prior = {"?", {"item-description." .. item.name}, locale.find_localised_description(entry.entity)}
+                    base = {
+                        "?",
+                        {"item-description." .. item.name},
+                        locale.find_localised_description(entry.entity),
+                    }
                 end
-                item.localised_description = {"", prior, "\n", entry.summary}
+                add_profiles(item, entry.lines, base)
             end
         end
     end
     for _, entry in pairs(changed) do
-        entry.entity.localised_description = {"", locale.find_localised_description(entry.entity), "\n", entry.summary}
+        add_profiles(entry.entity, entry.lines)
     end
 end
 
