@@ -80,7 +80,7 @@ config.numerical_algorithm = "exfret-random-walk"
 config.technology_delinearization = settings.startup["propertyrandomizer-unified-technology-delinearization"].value
 -- The unified preview turns on the new unified version (user, 2026-10-17): the unified randomizations still in development (config.dev_unified below), independent deposits, military rebalance, the tech tree rebuild, ocean swaps and the planetary fix pass
 -- Their own settings are hidden and forced off for now (tests still set them one at a time; military rebalance's is forced on), and so are the other planetary changes', which are off
--- Entity randomization, biters, spoiling and lightning moves are options next to it, which it doesn't turn on
+-- Entity randomization, biters, spoiling and lightning moves each use their own hidden setting.
 config.unified_preview = features.unified_preview
 config.tech_tree_rebuild = config.unified_preview or settings.startup["propertyrandomizer-tech-tree-rebuild"].value
 -- It isn't made to work with the old graph randomizations (config.graph), so it turns off the ones that are on, and the randomizer panel says which

@@ -33,7 +33,7 @@ skip dump-data-raw          # writes all of data.raw to the log
 skip tech-tree-rebuild      # unfinished: nothing reads it yet
 # The unified preview turns off the old graph randomizations, which generated configs like max are there to test, so it gets its own configs below
 skip unified-preview
-# Being worked on, and hidden for now (user, 2026-10-17), except lightning moves, an option next to the unified preview; ocean swaps and the fix pass are in the preview, so the preview configs below test them
+# These planetary settings are hidden. The preview configs below cover ocean swaps and the fix pass.
 skip planetary-oceans
 skip planetary-biomes
 skip planetary-biome-placement
@@ -55,7 +55,6 @@ skip unified-entity
 skip unified-entity-biters
 # Only does something with biters in entity randomization (on in preview-options below), and it's hidden and forced on for now
 skip military-rebalance
-# Visible so the user can try it (2026-09-29); the unified suite still turns it on (pinned below)
 skip unified-spoiling
 # Being worked on, and hidden for now: in the unified preview, so the preview configs below test it, and its own configs test it without the preview
 skip independent-deposits
@@ -69,7 +68,7 @@ requires unified-entity-biters unified-entity=true
 # Development handlers (dev-unified, on by default in the checkout and off in releases) are only tested in the unified suite
 pin dev-unified=false smoke settings
 pin dev-unified=true unified
-# Spoiling runs only with its own setting too, which is visible and so isn't among the hidden unified-* settings unified-all turns on
+# The generator skips spoiling above, so enable it explicitly in unified-all.
 pin unified-spoiling=true unified-all
 pin dev-unified=false preview preview-options preview-with-graph preview-rewards reduction-check
 
@@ -80,7 +79,7 @@ config unit-tests smoke nocheck=reachability,mechcheck test-unit=true
 # The unified preview as releases have it (dev-unified off), so the preview alone has to turn on the unified randomizations still in development
 # Independent deposits and the planetary fix pass are part of it (user, 2026-10-17)
 config preview unified seeds=1,2,3,4 unified-preview=true dev-unified=false
-# The preview with every option next to it on, which it doesn't turn on itself (user, 2026-10-17): entity randomization with biters, spoiling and lightning moves
+# Exercise the hidden entity, biter, spoiling and lightning options alongside the preview.
 config preview-options unified seeds=1,2 unified-preview=true dev-unified=false unified-entity=true unified-entity-biters=true unified-spoiling=true planetary-lightning=true
 # The preview with every logic build made twice, full and reduced (src/logic/analysis/reductions.lua), compared each time (hidden setting test-reductions, src/logic/analysis/reduction-check.lua); a run fails on any build where they disagree
 config reduction-check unified seeds=1 unified-preview=true dev-unified=false test-reductions=true

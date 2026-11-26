@@ -133,7 +133,6 @@ data:extend({
         type = "bool-setting",
         name = "propertyrandomizer-unified-preview",
         -- The new unified version for players to try: the unified randomizations still in development, independent deposits, military rebalance, the tech tree rebuild, ocean swaps and the planetary fix pass (src/config/init.lua, user 2026-10-17)
-        -- Entity randomization, biters, spoiling and lightning moves are options next to it, which it doesn't turn on
         default_value = false,
         order = "d-a[unified-preview]",
     },
@@ -264,10 +263,10 @@ data:extend({
         setting_type = "startup",
         type = "bool-setting",
         name = "propertyrandomizer-unified-spoiling",
-        -- Visible so the user can try spoiling while it's worked on, and off by default, since the checkout is their playable mod (user, 2026-09-29)
         -- It only takes effect with the other unified randomizations still in development (propertyrandomizer-dev-unified, or the unified preview; see src/randomizations/unified/execute.lua)
         default_value = false,
         order = "e-c[spoiling]",
+        hidden = true,
     },
     {
         setting_type = "startup",
@@ -347,17 +346,17 @@ data:extend({
         setting_type = "startup",
         type = "bool-setting",
         name = "propertyrandomizer-unified-entity",
-        -- An option next to the unified preview, which doesn't turn it on (user, 2026-10-17)
         default_value = false,
         order = "e-k[entity]",
+        hidden = true,
     },
     {
         setting_type = "startup",
         type = "bool-setting",
         name = "propertyrandomizer-unified-entity-biters",
-        -- An option next to the unified preview, which doesn't turn it on (user, 2026-10-17)
         default_value = false,
         order = "e-ka[entity-biters]",
+        hidden = true,
     },
     {
         setting_type = "startup",
@@ -436,9 +435,9 @@ data:extend({
         setting_type = "startup",
         type = "bool-setting",
         name = "propertyrandomizer-planetary-lightning",
-        -- An option next to the unified preview, which doesn't turn it on (user, 2026-10-17)
         default_value = false,
         order = "f-e[planetary-lightning]",
+        hidden = true,
     },
     {
         setting_type = "startup",
