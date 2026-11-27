@@ -295,29 +295,28 @@ local function discard_outdated_panel(player)
     return false
 end
 
-local function toggle_randomizer_panel(event)
-    local player = game.players[event.player_index]
+local function open_randomizer_panel(player)
     local gui = player.gui.screen
     discard_outdated_panel(player)
-    if gui["randomizer-main-panel"] ~= nil then
-        --gui["randomizer-main-panel"].destroy()
-        gui["randomizer-main-panel"].visible = not gui["randomizer-main-panel"].visible
-        if gui["randomizer-main-panel"].visible then
-            -- Add the new tab to panels that were already saved before this update.
-            customizer.create(gui["randomizer-main-panel"]["randomizer-main-tabbed-pane"], event.player_index)
-            size_main_panel(player, gui["randomizer-main-panel"])
-            player.opened = gui["randomizer-main-panel"]
-            gui["randomizer-main-panel"].force_auto_center()
-        else
-            close_contexts_panel(player)
-            if player.opened == gui["randomizer-main-panel"] then
-                player.opened = nil
-            end
+    local main_frame = gui["randomizer-main-panel"]
+    if main_frame ~= nil then
+        -- Add the new tab to panels that were already saved before this update.
+        customizer.create(main_frame["randomizer-main-tabbed-pane"], player.index)
+        size_main_panel(player, main_frame)
+        close_contexts_panel(player)
+        main_frame.visible = true
+        if player.opened ~= main_frame then
+            player.opened = main_frame
         end
-        return
+        main_frame.force_auto_center()
+        return main_frame
     end
 
-    local main_frame = gui.add({type = "frame", name = "randomizer-main-panel", direction = "vertical"})
+    main_frame = gui.add({
+        type = "frame",
+        name = "randomizer-main-panel",
+        direction = "vertical",
+    })
     local title_flow = main_frame.add({type = "flow", name = "randomizer-main-title-flow", direction = "horizontal"})
     title_flow.drag_target = main_frame
     local title_label = title_flow.add({type = "label", caption = {"propertyrandomizer-gui.panel-title"}, style = "frame_title"})
@@ -347,7 +346,7 @@ local function toggle_randomizer_panel(event)
         type = "checkbox",
         name = "randomizer-explorer-show-hidden",
         caption = {"propertyrandomizer-gui.show-hidden"},
-        state = storage.explorer_show_hidden ~= nil and storage.explorer_show_hidden[event.player_index] == true,
+        state = storage.explorer_show_hidden ~= nil and storage.explorer_show_hidden[player.index] == true,
         tooltip = {"propertyrandomizer-gui.show-hidden-help"},
     })
     local explorer_flow_main = explorer_flow.add({type = "flow", name = "randomizer-explorer-flow-main", direction = "horizontal"})
@@ -372,7 +371,7 @@ local function toggle_randomizer_panel(event)
         },
     })
     explorer_type_choice.style.width = 220
-    update_explorer_choice(event.player_index, explorer_type_choice)
+    update_explorer_choice(player.index, explorer_type_choice)
     local explorer_derandomizer = explorer_flow_left.add({type = "flow", name = "randomizer-explorer-derandomizer", direction = "vertical"})
     derandomizer.reset(explorer_derandomizer)
     local explorer_dropdowns_scroll = explorer_flow_main.add({type = "scroll-pane", name = "randomizer-explorer-dropdowns-scroll", vertical_scroll_policy = "dont-show-but-allow-scrolling", horizontal_scroll_policy = "dont-show-but-allow-scrolling"})
@@ -380,9 +379,25 @@ local function toggle_randomizer_panel(event)
     explorer_dropdowns_scroll.style.vertically_stretchable = true
     local explorer_dropdowns = explorer_dropdowns_scroll.add({type = "flow", name = "randomizer-explorer-dropdowns", direction = "vertical"})
 
-    customizer.create(main_tabbed_pane, event.player_index)
+    customizer.create(main_tabbed_pane, player.index)
     size_main_panel(player, main_frame)
     main_frame.force_auto_center()
+    return main_frame
+end
+
+local function toggle_randomizer_panel(event)
+    local player = game.players[event.player_index]
+    discard_outdated_panel(player)
+    local main_frame = player.gui.screen["randomizer-main-panel"]
+    if main_frame == nil or not main_frame.visible then
+        open_randomizer_panel(player)
+    else
+        main_frame.visible = false
+        close_contexts_panel(player)
+        if player.opened == main_frame then
+            player.opened = nil
+        end
+    end
 end
 
 local function on_display_changed(event)
@@ -1184,10 +1199,20 @@ end)
 
 local gui = {}
 
+gui.show_startup_softlock = function()
+    if not info.has_softlock() then
+        return
+    end
+    for _, player in pairs(game.connected_players) do
+        local panel = open_randomizer_panel(player)
+        info.show_overview(panel["randomizer-main-tabbed-pane"])
+    end
+end
+
 gui.refresh_panels = function()
     for _, player in pairs(game.players) do
         if discard_outdated_panel(player) then
-            toggle_randomizer_panel({player_index = player.index})
+            open_randomizer_panel(player)
         end
     end
 end

@@ -1,7 +1,7 @@
 local biomes = require("src/runtime/panel/biomes")
 
 local info = {}
-local layout_version = 4
+local layout_version = 5
 local selector_width = 220
 info.on_click = biomes.on_click
 
@@ -14,24 +14,44 @@ info.is_current = function(flow)
         and (flow["randomizer-info-page-choice"] ~= nil) == has_biomes()
 end
 
-local function overview(home_flow)
-    local home_flow_caption = home_flow.add({type = "label", name = "randomizer-home-flow-caption", caption = {"propertyrandomizer-gui.welcome"}})
+info.has_softlock = function()
+    local report = prototypes.mod_data["propertyrandomizer-reachability-data"]
+    return report ~= nil and (report.data.reachable < report.data.total or report.data.check_ok == false)
+end
+
+local function add_reachability(home_flow)
+    local report = prototypes.mod_data["propertyrandomizer-reachability-data"]
+    if report == nil then
+        return
+    end
+    local reachable = report.data.reachable
+    local total = report.data.total
+    local has_softlock = info.has_softlock()
     local reachability_text
-    local reachable = prototypes.mod_data["propertyrandomizer-reachability-data"].data["reachable"]
-    local total = prototypes.mod_data["propertyrandomizer-reachability-data"].data["total"]
     if reachable < total then
         reachability_text = {"propertyrandomizer-gui.science-unreachable", tostring(reachable), tostring(total)}
-    elseif prototypes.mod_data["propertyrandomizer-reachability-data"].data["check_ok"] == false then
-        -- The mechanic context check (skeleton/check.lua) found something a player needs lost, like a recipe no longer reachable
+    elseif has_softlock then
         reachability_text = {"propertyrandomizer-gui.mechanic-check-failed"}
     else
         reachability_text = {"propertyrandomizer-gui.science-reachable", tostring(total)}
     end
     local home_flow_reachability = home_flow.add({type = "label", name = "randomizer-home-flow-reachability", caption = reachability_text})
+    if has_softlock then
+        home_flow_reachability.style.font = "default-large-bold"
+    end
     -- Limits on planetary changes the game breaks (planetary.broken_limits), each a red line: not a softlock, but a game the tests fail
-    for ind, caption in pairs(prototypes.mod_data["propertyrandomizer-reachability-data"].data["broken_limits"] or {}) do
+    for ind, caption in pairs(report.data.broken_limits or {}) do
         home_flow.add({type = "label", name = "randomizer-home-flow-broken-limit-" .. ind, caption = caption})
     end
+end
+
+local function overview(home_flow)
+    home_flow.add({
+        type = "label",
+        name = "randomizer-home-flow-caption",
+        caption = {"propertyrandomizer-gui.welcome"},
+    })
+    add_reachability(home_flow)
     -- What randomization warned about at startup (randomization_info.warnings, smuggled by data-final-fixes.lua), without the chat-style prefix each one starts with
     for data, _ in pairs(prototypes.item["propertyrandomizer-warnings"].get_entity_type_filters(defines.selection_mode.select)) do
         local _, warnings = serpent.load(data)
@@ -74,11 +94,7 @@ info.resize = function(flow, width)
     end
 end
 
-info.on_selection_changed = function(event)
-    local selector = event.element
-    if selector.name ~= "randomizer-info-page-choice" then
-        return false
-    end
+local function select_page(selector)
     if selector.selected_index ~= 2 then
         selector.selected_index = 1
     end
@@ -94,6 +110,25 @@ info.on_selection_changed = function(event)
         biome_page.visible = show_biomes
     end
     info.resize(flow, flow.style.maximal_width)
+end
+
+info.show_overview = function(pane)
+    pane.selected_tab_index = 1
+    local flow = pane["randomizer-info-flow"]
+    local selector = flow["randomizer-info-page-choice"]
+    if selector ~= nil and selector.selected_index ~= 1 then
+        selector.selected_index = 1
+        select_page(selector)
+    end
+    flow["randomizer-info-content"]["randomizer-info-overview"].scroll_to_top()
+end
+
+info.on_selection_changed = function(event)
+    local selector = event.element
+    if selector.name ~= "randomizer-info-page-choice" then
+        return false
+    end
+    select_page(selector)
     return true
 end
 

@@ -316,5 +316,7 @@ script.on_nth_tick(1, function(event)
     if event.tick == 10 then
         -- Tell them about the randomizer panel
         game.print({"propertyrandomizer-message.panel-help"})
+    elseif event.tick == 2 * 60 then
+        gui.show_startup_softlock()
     end
 end)
