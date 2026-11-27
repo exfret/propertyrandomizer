@@ -1584,11 +1584,16 @@ randomizations.fixes = function()
         end
     end
 
-    -- Delimit belt stack size so that the upgrade research can take it past 4
+    -- Raise the belt stack limit for both the live inserters and the prototypes used to make their Original copies.
     local uint8_max = 255
-    for _, inserter in pairs(data.raw.inserter) do
-        if inserter.max_belt_stack_size ~= nil and inserter.max_belt_stack_size > 1 then
-            inserter.max_belt_stack_size = uint8_max
+    for _, inserters in pairs({
+        data.raw.inserter,
+        old_data_raw_for_derandomization.inserter,
+    }) do
+        for _, inserter in pairs(inserters) do
+            if inserter.max_belt_stack_size ~= nil and inserter.max_belt_stack_size > 1 then
+                inserter.max_belt_stack_size = uint8_max
+            end
         end
     end
     data.raw["utility-constants"].default.max_belt_stack_size = uint8_max

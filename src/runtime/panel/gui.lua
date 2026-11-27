@@ -71,24 +71,6 @@ local function can_be_derandomized(element)
     end
 end
 
-local function add_derandomizer_amount_caption(element)
-    local color = "white"
-    if storage.num_derandomizations == 0 and not script.active_mods["pyalternativeenergy"] then
-        color = "red"
-    end
-    if script.active_mods["pyalternativeenergy"] then
-        local explorer_derandomizer_amount_caption = element.add({type = "label", name = "randomizer-explorer-derandomizer-amount", caption = {"propertyrandomizer-gui.derandomizations-used", color, tostring(-storage.num_derandomizations)}})
-    else
-        local explorer_derandomizer_amount_caption = element.add({type = "label", name = "randomizer-explorer-derandomizer-amount", caption = {"propertyrandomizer-gui.derandomizations-left", color, tostring(storage.num_derandomizations)}})
-        local explorer_derandomizer_left_caption = element.add({type = "label", name = "randomizer-explorer-derandomizer-left", caption = {"propertyrandomizer-gui.derandomization-next", tostring(storage.techs_until_derandomization)}})
-    end
-end
-
-local function reset_derandomizer(element)
-    local explorer_derandomizer_prot_caption = element.add({type = "label", name = "randomizer-explorer-derandomizer-prot", caption = {"propertyrandomizer-gui.select-derandomizer"}})
-    add_derandomizer_amount_caption(element)
-end
-
 local get_node_type_caption
 local get_node_caption
 
@@ -302,17 +284,21 @@ local function close_contexts_panel(player)
     end
 end
 
+local function discard_outdated_panel(player)
+    local saved_panel = player.gui.screen["randomizer-main-panel"]
+    if saved_panel ~= nil and not info.is_current(saved_panel["randomizer-main-tabbed-pane"]["randomizer-info-flow"]) then
+        local was_visible = saved_panel.visible
+        close_contexts_panel(player)
+        saved_panel.destroy()
+        return was_visible
+    end
+    return false
+end
+
 local function toggle_randomizer_panel(event)
     local player = game.players[event.player_index]
     local gui = player.gui.screen
-
-    local saved_panel = gui["randomizer-main-panel"]
-    local saved_info = saved_panel ~= nil and saved_panel["randomizer-main-tabbed-pane"]["randomizer-info-flow"] or nil
-    if saved_panel ~= nil and (saved_info == nil or saved_info.tags.layout_version ~= info.layout_version) then
-        -- Rebuild panels saved with an older tab layout; customizer drafts live in storage.
-        close_contexts_panel(player)
-        saved_panel.destroy()
-    end
+    discard_outdated_panel(player)
     if gui["randomizer-main-panel"] ~= nil then
         --gui["randomizer-main-panel"].destroy()
         gui["randomizer-main-panel"].visible = not gui["randomizer-main-panel"].visible
@@ -346,8 +332,6 @@ local function toggle_randomizer_panel(event)
     main_tabbed_pane.style.horizontally_stretchable = true
     main_tabbed_pane.style.vertically_stretchable = true
     info.create(main_tabbed_pane)
-
-    --local derandomizer_tab = derandomizer.create(main_tabbed_pane, event.player_index)
 
     local explorer_tab = main_tabbed_pane.add({type = "tab", name = "randomizer-explorer-tab", caption = {"propertyrandomizer-gui.explorer"}})
     local explorer_flow = main_tabbed_pane.add({type = "flow", name = "randomizer-explorer-flow", direction = "vertical"})
@@ -390,7 +374,7 @@ local function toggle_randomizer_panel(event)
     explorer_type_choice.style.width = 220
     update_explorer_choice(event.player_index, explorer_type_choice)
     local explorer_derandomizer = explorer_flow_left.add({type = "flow", name = "randomizer-explorer-derandomizer", direction = "vertical"})
-    reset_derandomizer(explorer_derandomizer)
+    derandomizer.reset(explorer_derandomizer)
     local explorer_dropdowns_scroll = explorer_flow_main.add({type = "scroll-pane", name = "randomizer-explorer-dropdowns-scroll", vertical_scroll_policy = "dont-show-but-allow-scrolling", horizontal_scroll_policy = "dont-show-but-allow-scrolling"})
     explorer_dropdowns_scroll.style.horizontally_stretchable = true
     explorer_dropdowns_scroll.style.vertically_stretchable = true
@@ -438,7 +422,7 @@ events.on_event(defines.events.on_gui_selection_state_changed, function(event)
 
             local explorer_derandomizer = event.element.parent.parent["randomizer-explorer-derandomizer"]
             explorer_derandomizer.clear()
-            reset_derandomizer(explorer_derandomizer)
+            derandomizer.reset(explorer_derandomizer)
         end
     end
 end)
@@ -848,16 +832,18 @@ events.on_event(defines.events.on_gui_click, function(event)
         return
     end
     if event.element.name == "randomizer-explorer-derandomizer-button" then
-        if storage.num_derandomizations > 0 or script.active_mods["pyalternativeenergy"] then
-            storage.num_derandomizations = -1 + storage.num_derandomizations
-            local prot_choice = event.element.parent.parent["randomizer-explorer-flow-choice"]["randomizer-explorer-prot-choice"]
-            game.forces.player.recipes["derandomized-" .. prot_choice.elem_type .. "--" .. prot_choice.elem_value].enabled = true
-            storage.already_derandomized[prot_choice.elem_type .. "--" .. prot_choice.elem_value] = true
-
-            local parent = event.element.parent
-            parent.clear()
-            reset_derandomizer(parent)
+        local parent = event.element.parent
+        local prot_choice = parent.parent["randomizer-explorer-flow-choice"]["randomizer-explorer-prot-choice"]
+        if prot_choice ~= nil and prot_choice.elem_value ~= nil then
+            local key = prot_choice.elem_type .. "--" .. prot_choice.elem_value
+            local recipe = game.forces.player.recipes["derandomized-" .. key]
+            if recipe ~= nil then
+                recipe.enabled = true
+                storage.already_derandomized[key] = true
+            end
         end
+        parent.clear()
+        derandomizer.reset(parent)
         return
     end
     if event.element.name == "randomizer-main-close" then
@@ -1031,7 +1017,7 @@ select_graph_node = function(event, key)
     dropdowns.clear()
     local derandomizer_flow = left["randomizer-explorer-derandomizer"]
     derandomizer_flow.clear()
-    reset_derandomizer(derandomizer_flow)
+    derandomizer.reset(derandomizer_flow)
     local node = key and storage.graph.nodes[key]
     if node == nil then
         return
@@ -1092,8 +1078,8 @@ events.on_event(defines.events.on_gui_elem_changed, function(event)
             else
                 local explorer_derandomizer_prot_caption = explorer_derandomizer.add({type = "label", name = "randomizer-explorer-derandomizer-prot", caption = {"propertyrandomizer-gui.not-derandomizable"}})
             end
-            add_derandomizer_amount_caption(explorer_derandomizer)
-            if not storage.already_derandomized[prot_choice.elem_type .. "--" .. prot_choice.elem_value] and can_be_derandomized(prot_choice) and (storage.num_derandomizations > 0 or script.active_mods["pyalternativeenergy"]) then
+            derandomizer.add_usage(explorer_derandomizer)
+            if storage.already_derandomized[prot_choice.elem_type .. "--" .. prot_choice.elem_value] == nil and can_be_derandomized(prot_choice) then
                 local explorer_derandomizer_button = explorer_derandomizer.add({type = "button", name = "randomizer-explorer-derandomizer-button", caption = {"propertyrandomizer-gui.derandomize"}})
             end
 
@@ -1125,7 +1111,7 @@ events.on_event(defines.events.on_gui_elem_changed, function(event)
             end
         else
             explorer_derandomizer.clear()
-            reset_derandomizer(explorer_derandomizer)
+            derandomizer.reset(explorer_derandomizer)
         end
     end
 end)
@@ -1195,3 +1181,15 @@ end)
 events.on_event(defines.events.on_player_locale_changed, function(event)
     explorer_localisation.invalidate(event.player_index)
 end)
+
+local gui = {}
+
+gui.refresh_panels = function()
+    for _, player in pairs(game.players) do
+        if discard_outdated_panel(player) then
+            toggle_randomizer_panel({player_index = player.index})
+        end
+    end
+end
+
+return gui

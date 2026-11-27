@@ -1,8 +1,18 @@
 local biomes = require("src/runtime/panel/biomes")
 
 local info = {}
-info.layout_version = 3
+local layout_version = 4
+local selector_width = 220
 info.on_click = biomes.on_click
+
+local function has_biomes()
+    return prototypes.mod_data["propertyrandomizer-biome-placement"] ~= nil
+end
+
+info.is_current = function(flow)
+    return flow ~= nil and flow.tags.layout_version == layout_version
+        and (flow["randomizer-info-page-choice"] ~= nil) == has_biomes()
+end
 
 local function overview(home_flow)
     local home_flow_caption = home_flow.add({type = "label", name = "randomizer-home-flow-caption", caption = {"propertyrandomizer-gui.welcome"}})
@@ -48,7 +58,8 @@ info.resize = function(flow, width)
     end
     flow.style.maximal_width = width
     local content = flow["randomizer-info-content"]
-    local body_width = math.max(1, width - 220 - 12)
+    local selector = flow["randomizer-info-page-choice"]
+    local body_width = selector ~= nil and math.max(1, width - selector_width - 12) or width
     content.style.maximal_width = body_width
     local overview_flow = content["randomizer-info-overview"]["randomizer-home-flow"]
     for _, child in pairs(overview_flow.children) do
@@ -88,21 +99,28 @@ end
 
 info.create = function(pane)
     local tab = pane.add({type = "tab", name = "randomizer-info-tab", caption = {"propertyrandomizer-gui.info"}})
-    local flow = pane.add({type = "flow", name = "randomizer-info-flow", direction = "horizontal", tags = {layout_version = info.layout_version}})
+    local flow = pane.add({
+        type = "flow",
+        name = "randomizer-info-flow",
+        direction = "horizontal",
+        tags = {layout_version = layout_version},
+    })
     flow.style.horizontally_stretchable = true
     flow.style.vertically_stretchable = true
     pane.add_tab(tab, flow)
-    local selector = flow.add({
-        type = "list-box",
-        name = "randomizer-info-page-choice",
-        selected_index = 1,
-        items = {
-            {"propertyrandomizer-gui.overview"},
-            {"propertyrandomizer-biomes.title"},
-        },
-    })
-    selector.style.width = 220
-    selector.style.vertically_stretchable = true
+    if has_biomes() then
+        local selector = flow.add({
+            type = "list-box",
+            name = "randomizer-info-page-choice",
+            selected_index = 1,
+            items = {
+                {"propertyrandomizer-gui.overview"},
+                {"propertyrandomizer-biomes.title"},
+            },
+        })
+        selector.style.width = selector_width
+        selector.style.vertically_stretchable = true
+    end
     local content = flow.add({type = "flow", name = "randomizer-info-content", direction = "vertical"})
     content.style.horizontally_stretchable = true
     content.style.vertically_stretchable = true

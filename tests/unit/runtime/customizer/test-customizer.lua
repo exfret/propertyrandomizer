@@ -94,8 +94,7 @@ dofile("settings.lua")
 local original = "OFF:setting/propertyrandomizer-logistic;ON:belt_speed;PARAM:setting/propertyrandomizer-logistic.range=small;PARAM:belt_speed.variance=big;SET:[fixture=example].value=2;RESET:[fixture=example].other"
 settings.startup["propertyrandomizer-overrides"].value = original
 storage = {
-    num_derandomizations = 3,
-    techs_until_derandomization = 10,
+    already_derandomized = {},
 }
 game = {players = {}}
 local translation_requests = {}
@@ -126,7 +125,6 @@ for _, module in pairs({
     "src/logic/init",
     "src/runtime/explorer/explorer-sorts",
     "src/runtime/explorer/explorer-rows",
-    "src/runtime/panel/derandomizer",
 }) do
     package.loaded[module] = {}
 end
@@ -150,6 +148,7 @@ defines = {
 }
 serpent = {load = function() return true, {} end}
 prototypes = {
+    entity = {["fixture-building"] = {name = "fixture-building"}},
     mod_data = {
         ["propertyrandomizer-reachability-data"] = {
             data = {
@@ -211,6 +210,13 @@ end
 
 handlers["randomizer-panel"]({player_index = 1})
 assert(#find(panel(1), "randomizer-main-tabbed-pane").tabs == 3, "Info, Explorer and Customizer tabs must be present")
+local overview_panel = panel(1)
+assert(find(overview_panel, "randomizer-info-page-choice") == nil, "a lone overview needs no navigation")
+assert(find(overview_panel, "randomizer-info-biomes-page") == nil)
+assert(find(overview_panel, "randomizer-info-content").style.maximal_width == find(overview_panel, "randomizer-info-flow").style.maximal_width)
+prototypes.mod_data["propertyrandomizer-biome-placement"] = {data = {memberships = {}}}
+gui.refresh_panels()
+assert(not overview_panel.valid and panel(1).visible, "enabling biome placement refreshes an open panel")
 assert(find(panel(1), "randomizer-customizer-output").read_only == true)
 local parsed = customization.parse(exported(1))
 assert(#parsed.postfixes == 2 and customization.resolve(parsed, "belt_speed").enabled == true)
@@ -642,6 +648,16 @@ handlers["randomizer-panel"]({player_index = 1})
 assert(old_panel.valid == false and panel(1) ~= old_panel, "legacy panels rebuild on reopening")
 assert(find(panel(1), "randomizer-info-page-choice").selected_index == 1)
 assert(storage.customizer_drafts[1] == saved_draft, "layout migration preserves customizer drafts")
+
+select(1, "randomizer-info-page-choice", 2)
+handlers["randomizer-panel"]({player_index = 1})
+prototypes.mod_data["propertyrandomizer-biome-placement"] = nil
+gui.refresh_panels()
+assert(panel(1) == nil, "a hidden outdated panel stays closed through configuration changes")
+handlers["randomizer-panel"]({player_index = 1})
+assert(find(panel(1), "randomizer-info-page-choice") == nil)
+assert(find(panel(1), "randomizer-info-biomes-page") == nil and find(panel(1), "randomizer-info-overview").visible)
+assert(storage.customizer_drafts[1] == saved_draft)
 
 -- Recipe unlocks only consults recipe and technology exclusions, including for bulk selectors.
 do

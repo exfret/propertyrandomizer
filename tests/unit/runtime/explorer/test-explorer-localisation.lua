@@ -3,6 +3,7 @@
 local function gui_element(definition, parent)
     local element = {
         type = definition.type,
+        elem_type = definition.elem_type,
         name = definition.name or "",
         parent = parent,
         player_index = parent ~= nil and parent.player_index or 1,
@@ -88,8 +89,7 @@ dofile("settings.lua")
 local original = "OFF:setting/propertyrandomizer-logistic;ON:belt_speed;PARAM:setting/propertyrandomizer-logistic.range=small;PARAM:belt_speed.variance=big;SET:[fixture=example].value=2;RESET:[fixture=example].other"
 settings.startup["propertyrandomizer-overrides"].value = original
 storage = {
-    num_derandomizations = 3,
-    techs_until_derandomization = 10,
+    already_derandomized = {["entity--old-unlock"] = true},
 }
 game = {players = {}}
 for index = 1, 3 do
@@ -112,7 +112,6 @@ for _, module in pairs({
     "src/logic/init",
     "src/runtime/explorer/explorer-sorts",
     "src/runtime/explorer/explorer-rows",
-    "src/runtime/panel/derandomizer",
 }) do
     package.loaded[module] = {}
 end
@@ -165,6 +164,7 @@ prototypes = {
 package.loaded["src/runtime/customizer/customizer"] = {
     set_selector_types = function() end,
     on_elem_changed = function() return false end,
+    on_click = function() return false end,
     create = function() end,
     resize = function() end,
     refresh_translations = function() end,
@@ -208,6 +208,29 @@ local broken_limit = find(panel, "randomizer-home-flow-broken-limit-1")
 assert(broken_limit ~= nil and broken_limit.caption[1] == "propertyrandomizer-gui.extra-patches-over-limit" and broken_limit.caption[2] == "16", "a broken limit gets its own line on the home tab")
 assert(broken_limit.style.single_line == false, "a broken limit's line wraps like the rest of the home tab")
 assert(find(panel, "randomizer-explorer-intro").style.maximal_width < 1920)
+local function used_count()
+    local label = find(panel, "randomizer-explorer-derandomizer-amount")
+    assert(label.caption[1] == "propertyrandomizer-gui.derandomizations-used")
+    return tonumber(label.caption[3])
+end
+assert(used_count() == 1, "an existing save counts its previous unlocks")
+local choice = find(panel, "randomizer-explorer-prot-choice")
+prototypes.recipe = {}
+game.forces = {player = {recipes = {}}}
+for index = 1, 5 do
+    choice.elem_value = "fixture-" .. index
+    local recipe_name = "derandomized-entity--" .. choice.elem_value
+    prototypes.recipe[recipe_name] = {}
+    game.forces.player.recipes[recipe_name] = {enabled = false}
+    dispatch(defines.events.on_gui_elem_changed, choice)
+    dispatch(defines.events.on_gui_click, assert(find(panel, "randomizer-explorer-derandomizer-button")))
+    assert(game.forces.player.recipes[recipe_name].enabled)
+    assert(used_count() == index + 1, "every unlock counts without needing research")
+end
+dispatch(defines.events.on_gui_elem_changed, choice)
+assert(find(panel, "randomizer-explorer-derandomizer-button") == nil, "each prototype is unlocked once")
+assert(used_count() == 6)
+
 local category = find(panel, "randomizer-explorer-type-choice")
 category.selected_index = 9
 -- The event runs real selector creation, including real nested LocalisedString captions.

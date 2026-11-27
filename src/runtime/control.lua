@@ -92,13 +92,6 @@ script.on_init(function(event)
 
     load_dep_graph()
 
-    if script.active_mods["pyalternativeenergy"] then
-        storage.num_derandomizations = 0
-        storage.techs_until_derandomization = 0
-    else
-        storage.num_derandomizations = 3
-        storage.techs_until_derandomization = 10
-    end
     storage.already_derandomized = {}
 
     for data, _ in pairs(prototypes.item["propertyrandomizer-slot-to-trav"].get_entity_type_filters(defines.selection_mode.select)) do
@@ -191,9 +184,13 @@ script.on_configuration_changed(function(event)
     game.print({"propertyrandomizer-message.configuration-changed"})
 
     load_dep_graph()
+    gui.refresh_panels()
 
     for prototype_name, _ in pairs(storage.already_derandomized) do
-        game.forces.player.recipes["derandomized-" .. prototype_name].enabled = true
+        local recipe = game.forces.player.recipes["derandomized-" .. prototype_name]
+        if recipe ~= nil then
+            recipe.enabled = true
+        end
     end
 end)
 
@@ -203,16 +200,6 @@ end)
 
 events.on_event(defines.events.on_research_finished, function(event)
     local research = event.research
-
-    storage.techs_until_derandomization = -1 + storage.techs_until_derandomization
-    if storage.techs_until_derandomization == 0 then
-        if script.active_mods["pyalternativeenergy"] then
-            storage.techs_until_derandomization = 0
-        else
-            storage.techs_until_derandomization = 10
-        end
-        storage.num_derandomizations = 1 + storage.num_derandomizations
-    end
 
     local tech_graph = storage.tech_graph
     local node_key = gutils.key("technology", research.name)
@@ -296,8 +283,10 @@ events.on_event(defines.events.on_built_entity, function(event)
     -- I used to make built biters etc. into enemies but actually I think I prefer them as on the player force
 end)
 
-events.on_event(defines.events.on_player_selected_area, claim_tool.on_selected)
-events.on_event(defines.events.on_player_alt_selected_area, claim_tool.on_selected)
+if features.unified_preview == true then
+    events.on_event(defines.events.on_player_selected_area, claim_tool.on_selected)
+    events.on_event(defines.events.on_player_alt_selected_area, claim_tool.on_selected)
+end
 
 script.on_nth_tick(10, function(event)
     for _, surface in pairs(game.surfaces) do

@@ -84,7 +84,9 @@ end
 
 -- Natural ruins belong to the environment, including when enemies share their planet.
 natural_lightning.prepare(data.raw, defines.prototypes.item)
-claim_tool.prepare(data.raw, defines.prototypes.entity)
+if config.unified_preview == true then
+    claim_tool.prepare(data.raw, defines.prototypes.entity)
+end
 
 -- Freeze the original appearance donors after planet copies exist, before gameplay randomization edits them.
 local biomes = require("src/randomizations/planetary/biomes")
@@ -103,7 +105,9 @@ local landing_lightning = require("src/runtime/landing-lightning")
 local unified_info
 local function smuggle_info()
     log("Smuggling control info")
-    claim_tool.prepare(data.raw, defines.prototypes.entity)
+    if config.unified_preview == true then
+        claim_tool.prepare(data.raw, defines.prototypes.entity)
+    end
     data:extend({
         {
             type = "mod-data",
@@ -159,7 +163,9 @@ local function smuggle_info()
         logic_selection_tool,
         slot_to_trav_selection_tool,
     })
-    claim_tool.add_prototypes()
+    if config.unified_preview == true then
+        claim_tool.add_prototypes()
+    end
 end
 
 -- If unit testing is on, do only the unit tests

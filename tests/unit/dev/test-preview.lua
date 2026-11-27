@@ -32,7 +32,10 @@ script = {
     on_nth_tick = function() end,
 }
 defines = {
-    events = {},
+    events = {
+        on_player_selected_area = 1,
+        on_player_alt_selected_area = 2,
+    },
     selection_mode = { select = 1 },
 }
 prototypes = { item = {} }
@@ -41,7 +44,12 @@ prototypes.item["propertyrandomizer-graph"] = {
 }
 package.loaded["__core__.lualib.mod-gui"] = {}
 package.loaded["util"] = {}
-package.loaded["src/runtime/events"] = { on_event = function() end }
+local area_handlers
+package.loaded["src/runtime/events"] = {
+    on_event = function(id, handler)
+        if id ~= nil then area_handlers[id] = handler end
+    end,
+}
 package.loaded["src/runtime/panel/gui"] = {}
 package.loaded["src/config/constants"] = {}
 package.loaded["src/lib/sort/context-sort"] = {}
@@ -64,7 +72,10 @@ local function check(setting, preview, saved_dev, test_helper, expected)
     assert(features.dev_unified == expected)
     package.loaded["src/config/feature-flags"] = features
     package.loaded["src/runtime/control"] = nil
+    area_handlers = {}
     dofile("control.lua")
+    assert((area_handlers[defines.events.on_player_selected_area] ~= nil) == preview)
+    assert((area_handlers[defines.events.on_player_alt_selected_area] ~= nil) == preview)
     force = {}
     local platform_calls = 0
     force.unlock_space_platforms = function() platform_calls = platform_calls + 1 end
