@@ -39,7 +39,7 @@ local function number_filename(number)
     return "__propertyrandomizer__/graphics/" .. (dupe_number_to_filename[number] or "number_" .. tostring(number) .. ".png")
 end
 
--- The highest dupe number made (the original is 1): one more than the setting's number of duplicates (config.num_dupes), as far as the recolored graphics shipped with the mod (dev/make-dupe-graphics.py) and the number badges go
+-- The manifest defines eligible copies even when the separate graphics mod is absent.
 dupe.highest_number = function()
     return math.min(1 + config.num_dupes, dupe_graphics.max_dupe, dupe.max_icon_number)
 end
@@ -87,11 +87,14 @@ local function recolored_path(filename, dupe_number)
     if mod_name == nil then
         return nil
     end
-    return "__propertyrandomizer__/graphics/dupes/" .. tostring(dupe_number) .. "/" .. mod_name .. "/" .. rest
+    return "__propertyrandomizer-graphics__/graphics/dupes/" .. tostring(dupe_number) .. "/" .. mod_name .. "/" .. rest
 end
 
 -- Swaps every sprite path in the table (filename, filenames, stripes, icon) for its recolored copy; returns how many were swapped
 local function recolor_graphics(tbl, dupe_number)
+    if not mods["propertyrandomizer-graphics"] then
+        return 0
+    end
     local swapped = 0
     for key, value in pairs(tbl) do
         if type(value) == "table" then
@@ -1135,7 +1138,7 @@ end
 -- Create the duplicates: the entities and items with recolored graphics
 -- The technology and resource duplication functions above are older work that isn't wired in yet
 dupe.execute = function()
-    -- The dupe numbers come with the recolor sets shipped with the mod (dev/make-dupe-graphics.py), up to the setting's count (dupe.highest_number): a thing gets dupe n when its icon has a recolor for n
+    -- A thing gets dupe n when the manifest lists a recolor for its icon, up to the setting's count.
     local num_dupes = dupe.highest_number()
 
     -- Entities: the ones with recolored graphics, whatever their type (the list lives in dev/dupe-entities.txt)
@@ -1292,14 +1295,16 @@ dupe.execute_vanilla = function()
             stack_inserter.name = "stack-inserter-2"
             old_folder = "__space-age__/graphics/entity/stack-inserter/"
             -- The png's needed slight resizings because frickin stack inserters need to have special graphics sizes for some reason
-            new_folder = "__propertyrandomizer__/graphics/duplicates/stack-inserter/"
+            new_folder = "__propertyrandomizer-graphics__/graphics/duplicates/stack-inserter/"
             old_filenames_to_new = {
                 ["stack-inserter-hand-base.png"] = "inserter-express-bulk-arm.png",
                 ["stack-inserter-hand-closed.png"] = "inserter-express-bulk-hand-closed.png",
                 ["stack-inserter-hand-open.png"] = "inserter-express-bulk-hand-open.png",
                 ["stack-inserter-platform.png"] = "inserter-express-bulk-platform.png",
             }
-            replace_with_new_graphics(stack_inserter)
+            if mods["propertyrandomizer-graphics"] then
+                replace_with_new_graphics(stack_inserter)
+            end
             stack_inserter.icon = "__reskins-assets-bobs__/graphics/icons/inserters/express-inserter-icon.png"
             stack_inserter.insert_position = {
                 -stack_inserter.insert_position[2],
@@ -1356,7 +1361,9 @@ dupe.execute_vanilla = function()
             ["big-mining-drill-remnants.png"] = true,
             ["big-mining-drill.png"] = true,
         }
-        change_graphics_dupes(big_mining_drill, big_mining_drill_graphics, "__propertyrandomizer__/graphics/duplicates/big-mining-drill")
+        if mods["propertyrandomizer-graphics"] then
+            change_graphics_dupes(big_mining_drill, big_mining_drill_graphics, "__propertyrandomizer-graphics__/graphics/duplicates/big-mining-drill")
+        end
         data.raw["mining-drill"]["big-mining-drill-2"] = big_mining_drill
         -- TODO: item etc.]]
     end

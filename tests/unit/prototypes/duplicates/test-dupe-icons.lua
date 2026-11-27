@@ -3,6 +3,7 @@
 -- The tech tree rebuild (src/randomizations/rebuild/init.lua) gives each rebuilt technology its recipe's icons, and every layer has to grow with the first one, number badges too
 
 -- Stand-ins for the Factorio environment
+mods = {}
 function table.deepcopy(tbl)
     if type(tbl) ~= "table" then
         return tbl
@@ -145,6 +146,28 @@ test("an item copy has no number badge on its icon or its recipe's", function()
     assert(#recipe_copy.icons == 1 and recipe_copy.icons[1].icon == "flask.png" and not has_badge(recipe_copy.icons))
     -- The originals stay as they were
     assert(data.raw.tool.flask.icons == nil and data.raw.recipe.flask.icons == nil)
+end)
+
+test("the graphics mod supplies recolors while the same items qualify for copies without it", function()
+    local original = "__made-up__/icons/flask.png"
+    local recolored = "__propertyrandomizer-graphics__/graphics/dupes/2/made-up/icons/flask.png"
+    local files = package.loaded["src/prototypes/duplicates/dupe-graphics-manifest"].files
+    files[original] = 2
+    for _, enabled in pairs({
+        false,
+        true,
+    }) do
+        mods["propertyrandomizer-graphics"] = enabled and "1.0.0" or nil
+        fresh_data()
+        local flask = data.raw.tool.flask
+        flask.icon = original
+        assert(dupe.item_has_recolor(flask, 2) and not dupe.item_has_recolor(flask, 3))
+        local copy = dupe.item(flask, 2)
+        assert(copy.icon == (enabled and recolored or original))
+        assert(data.raw.recipe["flask-exfret-2-copy"].icons[1].icon == copy.icon)
+    end
+    mods["propertyrandomizer-graphics"] = nil
+    files[original] = nil
 end)
 
 test("layered item and dark background icons keep their layers without duplicate badges", function()

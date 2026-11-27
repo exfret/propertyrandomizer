@@ -4,7 +4,7 @@
 # The randomizer writes the finished data.raw to the log when the propertyrandomizer-dump-data-raw setting is on (the end of data-final-fixes.lua)
 # The preview mod gets
 #   - that data.raw, which its data-final-fixes.lua puts in place of the game's, with the randomizer's files (__propertyrandomizer__/...) pointing into the preview mod
-#   - the randomizer's files that data.raw uses (its graphics)
+#   - the graphics that data.raw uses from the randomizer and its sibling propertyrandomizer-graphics mod
 #   - the randomizer's control stage (control.lua and every file it requires) and locale, so the randomizer panel and the on_init unlocks work
 #     The startup settings the control stage reads become the values the game was made with, since the preview mod has no settings of its own
 #   - every other mod whose data stage ran in that game as a dependency at its exact version (their files and prototypes are in data.raw)
@@ -59,6 +59,8 @@ with open(os.path.join(REPO, "info.json")) as f:
     SOURCE = json.load(f)
 SOURCE_NAME = SOURCE["name"]
 SOURCE_PREFIX = SOURCE_NAME + "-"
+GRAPHICS_NAME = "propertyrandomizer-graphics"
+GRAPHICS_FOLDERS = ("graphics/dupes/", "graphics/duplicates/stack-inserter/", "graphics/duplicates/big-mining-drill/")
 
 spec = importlib.util.spec_from_file_location("mod_settings", os.path.join(REPO, "dev", "mod-settings.py"))
 mod_settings = importlib.util.module_from_spec(spec)
@@ -219,15 +221,21 @@ def is_builtin(name):
 
 def build(staging, args, log_path, dump, mods, started, values):
     # Writes the preview mod's files into staging; returns what goes in the summary
-    referenced = sorted(set(SOURCE_PATH.findall(dump)))
-    missing = [rel for rel in referenced if not os.path.isfile(os.path.join(REPO, rel))]
+    # Old dumps name these same files under the main mod. Both paths become one copy in the preview.
+    for folder in GRAPHICS_FOLDERS:
+        dump = dump.replace("__" + GRAPHICS_NAME + "__/" + folder, "__" + SOURCE_NAME + "__/" + folder)
+    referenced = {}
+    for rel in sorted(set(SOURCE_PATH.findall(dump))):
+        root = os.path.join(USER_MODS, GRAPHICS_NAME) if rel.startswith(GRAPHICS_FOLDERS) else REPO
+        referenced[rel] = os.path.join(root, rel)
+    missing = [path for path in referenced.values() if not os.path.isfile(path)]
     if missing:
-        raise SystemExit("data.raw uses " + str(len(missing)) + " files that aren't in " + REPO + ", e.g. " + ", ".join(missing[:10]))
+        raise SystemExit("data.raw uses " + str(len(missing)) + " missing files, e.g. " + ", ".join(missing[:10]))
     dump = dump.replace("__" + SOURCE_NAME + "__/", "__" + args.name + "__/")
-    num_left = dump.count("__" + SOURCE_NAME + "__")
-    if num_left > 0:
-        index = dump.index("__" + SOURCE_NAME + "__")
-        raise SystemExit("data.raw names " + SOURCE_NAME + " by its mod name " + str(num_left) + " times outside file paths, e.g. ..." + dump[max(0, index - 80):index + 80] + "...")
+    for name in (SOURCE_NAME, GRAPHICS_NAME):
+        index = dump.find("__" + name + "__")
+        if index != -1:
+            raise SystemExit("data.raw still refers to " + name + ", e.g. ..." + dump[max(0, index - 80):index + 80] + "...")
 
     # data.raw and what puts it in place
     with open(os.path.join(staging, DUMP_MODULE + ".lua"), "w", encoding="utf-8", errors="surrogateescape") as f:
@@ -239,10 +247,10 @@ def build(staging, args, log_path, dump, mods, started, values):
 
     # The randomizer's files that data.raw uses
     num_bytes = 0
-    for rel in referenced:
+    for rel, path in referenced.items():
         os.makedirs(os.path.join(staging, os.path.dirname(rel)), exist_ok=True)
-        shutil.copy2(os.path.join(REPO, rel), os.path.join(staging, rel))
-        num_bytes += os.path.getsize(os.path.join(REPO, rel))
+        shutil.copy2(path, os.path.join(staging, rel))
+        num_bytes += os.path.getsize(path)
 
     # The control stage, with its startup settings fixed to the game's
     baked = {}
@@ -258,7 +266,7 @@ def build(staging, args, log_path, dump, mods, started, values):
     if os.path.isfile(os.path.join(REPO, "thumbnail.png")):
         shutil.copy2(os.path.join(REPO, "thumbnail.png"), os.path.join(staging, "thumbnail.png"))
 
-    dependencies = [name + " = " + version for name, version in mods.items() if name not in ("core", SOURCE_NAME)]
+    dependencies = [name + " = " + version for name, version in mods.items() if name not in ("core", SOURCE_NAME, GRAPHICS_NAME)]
     description = args.description or ("Hardcoded results of one randomization made with " + SOURCE["title"] + " " + SOURCE["version"] + ", loaded as it was made instead of randomizing again.")
     info = {
         "name": args.name,
@@ -337,7 +345,7 @@ def check(mod_path, name, mods):
     os.symlink(mod_path, os.path.join(mods_dir, os.path.basename(mod_path)))
     mod_list = [{"name": "base", "enabled": True}]
     for dep_name, dep_version in mods.items():
-        if dep_name in ("core", "base", SOURCE_NAME):
+        if dep_name in ("core", "base", SOURCE_NAME, GRAPHICS_NAME):
             continue
         if not is_builtin(dep_name):
             path = find_installed(dep_name, dep_version)
@@ -400,7 +408,7 @@ def main():
     args = parser.parse_args()
     if re.fullmatch(r"\d+\.\d+\.\d+", args.version) is None:
         raise SystemExit("The version must be X.Y.Z")
-    if args.name == SOURCE_NAME:
+    if args.name in (SOURCE_NAME, GRAPHICS_NAME):
         raise SystemExit("The preview mod needs a name of its own")
 
     os.makedirs(args.out, exist_ok=True)

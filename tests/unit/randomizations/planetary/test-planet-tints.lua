@@ -3,6 +3,9 @@
 
 -- Stand-ins for the Factorio environment, with the real rng: its hash needs Factorio's bit32, made here from Lua 5.4's operators
 function log(msg) end
+mods = {
+    ["propertyrandomizer-graphics"] = "1.0.0",
+}
 config = {
     seed = 23,
 }
@@ -62,12 +65,12 @@ local planet_tints = require("src/randomizations/planetary/planet-tints")
 -- A recolored copy's path, as src/prototypes/duplicates/dupe.lua swaps them in
 local function recolored(path)
     local mod_name, rest = string.match(path, "^__([^/]+)__/(.*)$")
-    return "__propertyrandomizer__/graphics/dupes/2/" .. mod_name .. "/" .. rest
+    return "__propertyrandomizer-graphics__/graphics/dupes/2/" .. mod_name .. "/" .. rest
 end
 
 local function tint_path(path, degrees)
     local mod_name, rest = string.match(path, "^__([^/]+)__/(.*)$")
-    return "__propertyrandomizer__/graphics/dupes/tint-" .. degrees .. "/" .. mod_name .. "/" .. rest
+    return "__propertyrandomizer-graphics__/graphics/dupes/tint-" .. degrees .. "/" .. mod_name .. "/" .. rest
 end
 
 local function planet(name, icon, starmap_icon, orig_name, hidden)
@@ -268,6 +271,15 @@ test("the same seed gives the same tints", function()
     for name, degrees in pairs(planet_tints.tints) do
         assert(first[name] == degrees, name .. " got another tint")
     end
+end)
+
+test("without the graphics mod the original planet and discovery images stay in use", function()
+    mods["propertyrandomizer-graphics"] = nil
+    new_game()
+    tint_planets()
+    assert(next(planet_tints.tints) == nil)
+    assert(data.raw.planet.rocky.icon == "__made-up__/icons/rocky.png")
+    assert(data.raw.technology["find-rocky"].icons[1].icon == "__made-up__/technology/rocky.png")
 end)
 
 print(num_passed .. " tests passed")

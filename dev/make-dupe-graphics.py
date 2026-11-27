@@ -14,7 +14,7 @@
 # rule, so they match the building. A machine with no paint at all (grey plates, rust, dark floors) says "grey" instead:
 # then its light, unsaturated metal plates are the mask, the way vanilla's own turret and vehicle masks cover the
 # housing plates, and rust and shadow stay. "whole" colorizes the whole sprite and is only a fallback.
-# The copies go to graphics/dupes/<n>/... mirroring the original path, and src/prototypes/duplicates/dupe-graphics-manifest.lua lists which
+# The copies go to ../propertyrandomizer-graphics/graphics/dupes/<n>/... mirroring the original path, and src/prototypes/duplicates/dupe-graphics-manifest.lua lists which
 # originals have copies, so dupe.lua can swap filenames without knowing anything about the entities.
 #
 # Items (dev/dupe-items.txt: modules, fuels, guns, ammo, armor, equipment items) go through the same rule with their icons,
@@ -33,7 +33,7 @@
 # An item line's split=side colors only the right half of the mask (by area, in each mip level of an icon sheet), so the left
 # half keeps the original's color: a science pack copy shows its original's color and its own side by side (split=layer
 # colors the bottom half instead).
-# A planet line's tints= list makes more rotations of the same images, one per angle, at graphics/dupes/tint-<degrees>/...:
+# A planet line's tints= list makes more rotations of the same images, one per angle, at graphics/dupes/tint-<degrees>/... in the graphics mod:
 # src/randomizations/planetary/planet-tints.lua gives every planet but the starting one a random one of them. They're listed per original path in
 # their own manifest, src/randomizations/planetary/planet-tint-manifest.lua, written from what's on disk whenever a line with tints= is generated.
 #
@@ -44,8 +44,10 @@
 # the same file), its rectangle keeps the original pixels. Spider vehicles also bring their spider-leg prototypes, and
 # every entity brings the icons of the items that place it.
 #
-# The graphics are never committed (the repo is public; the sheets are the game's), so graphics/dupes/ is gitignored.
-# Generate them before a release: dev/release-files.py ships the folder even though git ignores it.
+# The graphics stay outside the public repository. Generation creates the propertyrandomizer-graphics mod
+# beside this mod, using dev/propertyrandomizer-graphics/info.json for a new graphics mod.
+# For a fresh pack, copy the legacy stack-inserter and big-mining-drill sheets from their original files:
+#   git archive b7fb6272 graphics/duplicates | tar -x -C ../propertyrandomizer-graphics
 #
 # Usage:
 #   dev/make-dupe-graphics.py --dump PATH/data-raw-dump.json [--dupes 9] [--entities dev/dupe-entities.txt]
@@ -74,7 +76,9 @@ from skimage.morphology import binary_closing, disk, remove_small_holes, remove_
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 GAME_DATA = "/Applications/factorio.app/Contents/data"
-OUT_DIR = os.path.join(REPO, "graphics", "dupes")
+GRAPHICS_MOD = "propertyrandomizer-graphics"
+GRAPHICS_MOD_DIR = os.path.join(os.path.dirname(REPO), GRAPHICS_MOD)
+OUT_DIR = os.path.join(GRAPHICS_MOD_DIR, "graphics", "dupes")
 MANIFEST = os.path.join(REPO, "src", "prototypes", "duplicates", "dupe-graphics-manifest.lua")
 TINT_MANIFEST = os.path.join(REPO, "src", "randomizations", "planetary", "planet-tint-manifest.lua")
 # A planet tint's folder under OUT_DIR, by its hue rotation in degrees
@@ -855,6 +859,19 @@ def write_tint_manifest():
     return len(tints)
 
 
+def ensure_graphics_mod():
+    os.makedirs(GRAPHICS_MOD_DIR, exist_ok=True)
+    info_path = os.path.join(GRAPHICS_MOD_DIR, "info.json")
+    template = os.path.join(REPO, "dev", GRAPHICS_MOD, "info.json")
+    try:
+        with open(template, "rb") as source, open(info_path, "xb") as target:
+            target.write(source.read())
+    except FileExistsError:
+        with open(info_path) as existing:
+            if json.load(existing).get("name") != GRAPHICS_MOD:
+                sys.exit(f"{info_path} belongs to a different mod")
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--dump", required=True, help="data-raw-dump.json from a run with the dupes off")
@@ -929,6 +946,7 @@ def main():
         print("inspections in", args.inspect)
         return
 
+    ensure_graphics_mod()
     jobs = [(f, entries[owner[f]], colors[owner[f]], protected.get(f, []), args.skip_existing) for f in sorted(owner)]
     total = 0
     with concurrent.futures.ProcessPoolExecutor(max_workers=args.jobs) as pool:

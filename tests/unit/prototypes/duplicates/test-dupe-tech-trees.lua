@@ -1,4 +1,5 @@
 -- Run from the mod root: lua tests/unit/prototypes/duplicates/test-dupe-tech-trees.lua
+mods = {}
 function table.deepcopy(value)
     if type(value) ~= "table" then
         return value

@@ -47,9 +47,9 @@ skip planetary-rewards-only
 skip planetary-fix-pass
 skip planetary-connections
 skip planetary-enemies
-# The duplicates setting is being worked on too, and hidden for now; its graphics (graphics/dupes/, made by dev/make-dupe-graphics.py) are generated and not in git, so it's only tested by the dupes config below
+# The hidden duplicates setting is covered by the explicit configs below.
 skip dupes
-# How many duplicates (does nothing without dupes); counts past 2 need graphics/dupes/4 and up, and loads with them take much longer
+# How many duplicates (does nothing without dupes); loads with counts past 2 take much longer.
 skip dupe-count
 skip unified-entity
 skip unified-entity-biters
@@ -95,7 +95,7 @@ config preview-with-graph unified nocheck=science-cost unified-preview=true dev-
 config graph-standard settings technology=true recipe=true item=true recipe-tech-unlock=true
 # Planet rewards without the development handlers (the setting is skipped above): the PLANETFEATURES lines, then the moves with the lock stage's own check
 config planetary-rewards settings planetary-rewards=true
-# Duplicates on their own (the setting is skipped above); needs the generated graphics/dupes/ next to the mod, as a release has them
+# Duplicates on their own, using the original sprites unless the graphics mod is enabled.
 config dupes settings dupes=true
 # Isolate the parallel trees and their ingredient chains from other randomizations.
 config dupe-tech-trees settings seeds=1,2 logistic=none production=none military=none misc=none dupes=true

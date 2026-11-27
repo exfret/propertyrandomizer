@@ -144,4 +144,15 @@ for _, dev_unified in pairs({ true, false }) do
     check({ "tech_tree_rebuild", "planetary_oceans", "deposit_copies", "planetary_fix_pass" }, false, where .. " options without preview")
     check({ "military_rebalance", table.unpack(option_flags) }, true, where .. " options without preview")
 end
+-- Installing the companion must not opt release players into duplicate graphics.
+mods["propertyrandomizer-graphics"] = "0.1.0"
+for _, visible in pairs({
+    {},
+    {"unified-preview"},
+}) do
+    load(false, visible)
+    assert(not config.dupes and not config.planet_tints, "the graphics pack must not enable dupes or planet tints")
+end
+mods["propertyrandomizer-graphics"] = nil
+
 print("ok - unified preview contents, its options and the hidden settings")

@@ -13,7 +13,7 @@ local planet_tints = {}
 -- How far apart (degrees of hue rotation) a planet's and its copies' tints are kept when the tints allow it
 local MIN_GAP = 90
 -- A recolored copy's path (graphics/dupes/<folder>/<mod>/<path>, dev/make-dupe-graphics.py): its mod and the path within the mod
-local RECOLORED_PATTERN = "^__propertyrandomizer__/graphics/dupes/[^/]+/([^/]+)/(.*)$"
+local RECOLORED_PATTERN = "^__propertyrandomizer%-graphics__/graphics/dupes/[^/]+/([^/]+)/(.*)$"
 
 local function sorted_keys(tbl)
     local keys = {}
@@ -39,7 +39,7 @@ local function tinted_path(path, degrees)
     for _, available in pairs(tint_manifest.files[original] or {}) do
         if available == degrees then
             local mod_name, rest = string.match(original, "^__([^/]+)__/(.*)$")
-            return "__propertyrandomizer__/graphics/dupes/tint-" .. degrees .. "/" .. mod_name .. "/" .. rest
+            return "__propertyrandomizer-graphics__/graphics/dupes/tint-" .. degrees .. "/" .. mod_name .. "/" .. rest
         end
     end
     return nil
@@ -154,10 +154,13 @@ planet_tints.tints = {}
 
 -- Tints every planet but the starting one, and wherever its images show
 planet_tints.execute = function()
+    planet_tints.tints = {}
+    if not mods["propertyrandomizer-graphics"] then
+        return
+    end
     local key = rng.key({
         id = "planet-tints",
     })
-    planet_tints.tints = {}
     -- Families: an original planet and its copies, which show the same images
     local families = {}
     for _, name in pairs(sorted_keys(data.raw.planet or {})) do
