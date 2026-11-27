@@ -12,7 +12,7 @@ local model = {}
 model.new = function(text)
     return {
         configuration = customization.parse(text),
-        scope = "settings",
+        scope = "randomizations",
         group = "",
         query = "",
         import_text = "",
@@ -88,10 +88,12 @@ model.targets = function(draft, translated_name)
     local targets = {}
     local query = string.lower(draft.query)
     local function matches(id)
+        if query == "" or string.find(string.lower(id), query, 1, true)
+        or string.find(string.gsub(string.lower(id), "_", " "), query, 1, true) then
+            return true
+        end
         local translated = translated_name ~= nil and translated_name(id) or ""
-        return string.find(string.lower(id), query, 1, true) ~= nil
-            or string.find(string.gsub(string.lower(id), "_", " "), query, 1, true) ~= nil
-            or string.find(string.lower(translated), query, 1, true) ~= nil
+        return string.find(string.lower(translated), query, 1, true) ~= nil
     end
     if draft.scope == "exclusions" then
         return {"all"}

@@ -9,7 +9,7 @@ local model = require("src/runtime/customizer/customizer-model")
 
 local customizer = {}
 local prototype_selector_types = {}
-local layout_version = 2
+local layout_version = 3
 local scopes = {
     "settings",
     "randomizations",
@@ -28,7 +28,7 @@ local function draft_for(player_index)
         storage.customizer_drafts[player_index] = model.new(settings.startup["propertyrandomizer-overrides"].value)
     end
     local draft = storage.customizer_drafts[player_index]
-    if draft.layout_version ~= layout_version then
+    if (draft.layout_version or 0) < 2 then
         -- Older parsers preserved graph controls and setting-group exclusions as raw instructions.
         if #(draft.configuration.unrecognized or {}) > 0 then
             draft.configuration = customization.parse(model.export(draft))
@@ -37,8 +37,8 @@ local function draft_for(player_index)
             draft.target = nil
             draft.query = ""
         end
-        draft.layout_version = layout_version
     end
+    draft.layout_version = layout_version
     return draft
 end
 
@@ -53,6 +53,10 @@ end
 
 local function content_for(root)
     return root["randomizer-customizer-scroll"]["randomizer-customizer-content"]
+end
+
+local function output_for(root)
+    return root["randomizer-customizer-export-row"]["randomizer-customizer-output"]
 end
 
 local function text(key, ...)
@@ -117,9 +121,13 @@ local function button(parent, action, caption, tooltip)
     })
 end
 
+local function has_import_text(draft)
+    return string.find(draft.import_text or "", "%S") ~= nil
+end
+
 local function render_output(root, draft)
     local content = content_for(root)
-    content["randomizer-customizer-output"].text = model.export(draft)
+    output_for(root).text = model.export(draft)
     local groups, individuals, graphs = 0, 0, 0
     for _, fields in pairs(draft.configuration.settings) do
         if next(fields) ~= nil then
@@ -162,6 +170,11 @@ local function render_output(root, draft)
     warnings.caption = text("preserved-warning", #draft.configuration.unrecognized)
 end
 
+local function can_exclude_class(target, class)
+    -- The unlock shuffle checks each recipe and the technologies that unlock it.
+    return target ~= "recipe_unlocks" or class == "recipe" or class == "technology"
+end
+
 local function refresh_exclusion_choices(editor, draft)
     if editor["randomizer-customizer-prototype-choice"] ~= nil then
         local list = editor["randomizer-customizer-exclusion-choices"]
@@ -178,12 +191,14 @@ local function refresh_exclusion_choices(editor, draft)
     local metadata = prototypes ~= nil and prototypes.mod_data ~= nil and prototypes.mod_data["propertyrandomizer-customizer-catalog"] or nil
     local catalog = metadata ~= nil and metadata.data.entries or {}
     local kind = draft.exclusion_kind or "prototype"
+    local class_choice = editor["randomizer-customizer-exclusion-class"]
+    local selected_class = class_choice.tags.values[class_choice.selected_index]
     local query = string.lower(draft.exclusion_query or "")
     local choices = {}
     local seen = {}
     for _, entry in pairs(catalog) do
         local name = kind == "prototype" and entry.name or kind == "type" and entry.kind or entry[kind]
-        if name ~= nil and (kind ~= "prototype" or draft.exclusion_class == nil or entry.class == draft.exclusion_class) then
+        if name ~= nil and can_exclude_class(draft.target, entry.class) and (kind ~= "prototype" or entry.class == selected_class) then
             local selector = kind == "prototype" and "prototype/" .. entry.kind .. "/" .. name or kind .. "/" .. name
             local caption = kind == "prototype" and (entry.caption or {
                 "?",
@@ -261,12 +276,14 @@ local function render_exclusions(editor, draft, width)
     local catalog = metadata ~= nil and metadata.data.entries or {}
     local classes, captions, seen = {}, {}, {}
     for _, class in pairs(prototype_selector_types) do
-        seen[class] = true
-        table.insert(classes, class)
+        if can_exclude_class(draft.target, class) then
+            seen[class] = true
+            table.insert(classes, class)
+        end
     end
     local extra = {}
     for _, entry in pairs(catalog) do
-        if seen[entry.class] == nil then
+        if seen[entry.class] == nil and can_exclude_class(draft.target, entry.class) then
             seen[entry.class] = true
             table.insert(extra, entry.class)
         end
@@ -282,7 +299,7 @@ local function render_exclusions(editor, draft, width)
         })
         if draft.exclusion_class == class then class_index = index end
     end
-    draft.exclusion_class = classes[class_index]
+    local selected_class = classes[class_index]
     local class_choice = editor.add({
         type = "drop-down",
         name = "randomizer-customizer-exclusion-class",
@@ -297,21 +314,24 @@ local function render_exclusions(editor, draft, width)
     class_choice.tooltip = text("exclusion-class")
     local native = false
     for _, class in pairs(prototype_selector_types) do
-        if class == draft.exclusion_class then native = true end
+        if class == selected_class then native = true end
     end
     native = native and (draft.exclusion_kind or "prototype") == "prototype"
     if native then
-        local lookup = prototypes[string.gsub(draft.exclusion_class, "-", "_")]
-        if lookup ~= nil and draft.exclusion_value ~= nil and lookup[draft.exclusion_value] == nil then
-            draft.exclusion_value = nil
-        end
         local choice = editor.add({
             type = "choose-elem-button",
             name = "randomizer-customizer-prototype-choice",
-            elem_type = draft.exclusion_class,
+            elem_type = selected_class,
             tags = {action = "exclusion-prototype"},
         })
-        choice.elem_value = draft.exclusion_value
+        if selected_class == draft.exclusion_class and draft.exclusion_value ~= nil then
+            local lookup = prototypes[string.gsub(selected_class, "-", "_")]
+            if lookup == nil or lookup[draft.exclusion_value] ~= nil then
+                choice.elem_value = draft.exclusion_value
+            else
+                draft.exclusion_value = nil
+            end
+        end
     end
     local search = editor.add({
         type = "textfield",
@@ -488,19 +508,10 @@ local function render_targets(root, draft, keep_editor)
         inheritance.caption = text("inheritance")
     end
     local selectors = content_for(root)["randomizer-customizer-main"]["randomizer-customizer-selectors"]
-    if root.tags.layout_version ~= layout_version then
-        local tags = root.tags
-        tags.layout_version = layout_version
-        root.tags = tags
-        for index, scope in pairs(scopes) do
-            if scope == draft.scope then selectors["randomizer-customizer-scope"].selected_index = index end
-        end
-        selectors["randomizer-customizer-search"].text = draft.query
-    end
     selectors["randomizer-customizer-group-filter"].visible = draft.scope == "randomizations"
     local selector = selectors["randomizer-customizer-targets"]
     selector.visible = draft.scope ~= "exclusions"
-    selectors["randomizer-customizer-search"].visible = selector.visible
+    selectors["randomizer-customizer-search-row"].visible = selector.visible
     if draft.scope == "exclusions" then
         draft.target = "all"
         selector.items = {}
@@ -539,7 +550,7 @@ local function render_targets(root, draft, keep_editor)
     end
 end
 
-customizer.resize = function(root, width, height)
+local function size_contents(root, width, max_height)
     local content = content_for(root)
     root.style.maximal_width = math.floor(width)
     root["randomizer-customizer-scroll"].style.maximal_width = math.floor(width)
@@ -555,12 +566,16 @@ customizer.resize = function(root, width, height)
     for _, child in pairs(main["randomizer-customizer-selectors"].children) do
         child.style.width = left_width
     end
+    local search_row = main["randomizer-customizer-selectors"]["randomizer-customizer-search-row"]
+    search_row["randomizer-customizer-search"].style.maximal_width = left_width
     local editor = main["randomizer-customizer-editor"]
     editor.style.width = editor_width
     for _, child in pairs(editor.children) do
         if child.type == "label" then
             child.style.single_line = false
             child.style.maximal_width = editor_width
+        elseif child.name == "randomizer-customizer-exclusion-search" or child.name == "randomizer-customizer-exclusion-choices" then
+            child.style.width = math.max(120, editor_width - 24)
         end
     end
     local controls = editor["randomizer-customizer-controls"]
@@ -577,29 +592,46 @@ customizer.resize = function(root, width, height)
             child.style.maximal_width = math.floor(width)
         end
     end
-    root["randomizer-customizer-scroll"].style.maximal_height = math.max(100, math.floor(height - 100))
-    content["randomizer-customizer-output"].style.width = math.floor(width)
+    root.style.maximal_height = max_height
+    root["randomizer-customizer-export-row"].style.width = width
+    output_for(root).style.maximal_width = width
+    root["randomizer-customizer-copy-help"].style.maximal_width = width
     content["randomizer-customizer-import-panel"]["randomizer-customizer-import-text"].style.width = math.floor(width)
 end
 
+customizer.resize = function(root, width, height)
+    if root.tags.layout_version ~= layout_version then
+        customizer.create(root.parent, root.player_index)
+    end
+    size_contents(root, width, math.max(100, math.floor(height - 100)))
+end
+
 customizer.create = function(pane, player_index)
-    if pane["randomizer-customizer-flow"] ~= nil then
-        local root = pane["randomizer-customizer-flow"]
-        local draft = draft_for(player_index)
+    local draft = draft_for(player_index)
+    local root = pane["randomizer-customizer-flow"]
+    if root ~= nil and root.tags.layout_version == layout_version then
         render_targets(root, draft)
         render_output(root, draft)
         return root
     end
-    local draft = draft_for(player_index)
-    local tab = pane.add({
-        type = "tab",
-        name = "randomizer-customizer-tab",
-        caption = text("tab"),
-    })
-    local root = flow(pane, "randomizer-customizer-flow")
-    root.style.horizontally_stretchable = true
-    root.style.vertically_stretchable = true
-    pane.add_tab(tab, root)
+    local saved_width, saved_height
+    if root == nil then
+        local tab = pane.add({
+            type = "tab",
+            name = "randomizer-customizer-tab",
+            caption = text("tab"),
+        })
+        root = flow(pane, "randomizer-customizer-flow")
+        root.style.horizontally_stretchable = true
+        root.style.vertically_stretchable = true
+        pane.add_tab(tab, root)
+    else
+        -- Earlier layouts capped the scroll pane at the space available for the whole tab.
+        saved_width = root.style.maximal_width
+        saved_height = root["randomizer-customizer-scroll"].style.maximal_height
+        root.clear()
+    end
+    root.tags = {layout_version = layout_version}
     local scroll = root.add({
         type = "scroll-pane",
         name = "randomizer-customizer-scroll",
@@ -608,12 +640,13 @@ customizer.create = function(pane, player_index)
     })
     scroll.style.horizontally_stretchable = true
     scroll.style.vertically_stretchable = true
+    scroll.style.vertically_squashable = true
     local content = flow(scroll, "randomizer-customizer-content")
     label(content, text("intro"))
     label(content, text("inheritance"), "randomizer-customizer-inheritance")
     local main = flow(content, "randomizer-customizer-main", "horizontal")
     local selectors = flow(main, "randomizer-customizer-selectors")
-    selectors.add({
+    local scope_choice = selectors.add({
         type = "drop-down",
         name = "randomizer-customizer-scope",
         items = {
@@ -625,6 +658,9 @@ customizer.create = function(pane, player_index)
         selected_index = 1,
         tags = {action = "scope"},
     })
+    for index, scope in pairs(scopes) do
+        if scope == draft.scope then scope_choice.selected_index = index end
+    end
     local group_names = {}
     for name, _ in pairs(customization.groups) do
         table.insert(group_names, name)
@@ -655,13 +691,23 @@ customizer.create = function(pane, player_index)
             values = filter_values,
         },
     })
-    selectors.add({
+    local search_row = flow(selectors, "randomizer-customizer-search-row", "horizontal")
+    search_row.style.vertical_align = "center"
+    local search_icon = search_row.add({
+        type = "sprite",
+        sprite = "utility/search",
+    })
+    search_icon.style.size = 20
+    search_icon.style.stretch_image_to_widget_size = true
+    local search = search_row.add({
         type = "textfield",
         name = "randomizer-customizer-search",
         text = draft.query,
         tooltip = text("search"),
         tags = {action = "search"},
     })
+    search.style.horizontally_stretchable = true
+    search.style.horizontally_squashable = true
     local targets = selectors.add({
         type = "list-box",
         name = "randomizer-customizer-targets",
@@ -669,19 +715,9 @@ customizer.create = function(pane, player_index)
     targets.style.height = 220
     flow(main, "randomizer-customizer-editor")
     label(content, "", "randomizer-customizer-summary")
-    label(content, text("output"))
-    local output = content.add({
-        type = "text-box",
-        name = "randomizer-customizer-output",
-    })
-    output.read_only = true
-    output.word_wrap = true
-    output.style.height = 72
     local actions = flow(content, nil, "horizontal")
-    button(actions, "select-string")
     button(actions, "toggle-import", "show-import")
     button(actions, "clear", nil, "clear-tooltip")
-    label(content, text("copy-help"))
     local import_panel = flow(content, "randomizer-customizer-import-panel")
     import_panel.visible = draft.import_open
     local import_text = import_panel.add({
@@ -692,13 +728,31 @@ customizer.create = function(pane, player_index)
     })
     import_text.word_wrap = true
     import_text.style.height = 56
-    local import_actions = flow(import_panel, nil, "horizontal")
-    button(import_actions, "import")
+    local import_actions = flow(import_panel, "randomizer-customizer-import-actions", "horizontal")
+    button(import_actions, "import").enabled = has_import_text(draft)
     button(import_actions, "load-startup")
     label(content, "", "randomizer-customizer-status")
     label(content, "", "randomizer-customizer-preserved-warning")
+
+    label(root, text("output"))
+    local export_row = flow(root, "randomizer-customizer-export-row", "horizontal")
+    export_row.style.horizontally_stretchable = true
+    local output = export_row.add({
+        type = "text-box",
+        name = "randomizer-customizer-output",
+    })
+    output.read_only = true
+    output.word_wrap = true
+    output.style.height = 54
+    output.style.horizontally_stretchable = true
+    output.style.horizontally_squashable = true
+    button(export_row, "select-string")
+    label(root, text("copy-help"), "randomizer-customizer-copy-help").style.single_line = false
     render_targets(root, draft)
     render_output(root, draft)
+    if saved_width ~= nil and saved_height ~= nil and saved_width > 0 and saved_height > 0 then
+        size_contents(root, saved_width, saved_height)
+    end
     return root
 end
 
@@ -706,13 +760,11 @@ end
 local function event_context(event)
     local root = root_for(event.element)
     if root == nil then return end
-    local draft = draft_for(event.player_index)
     if root.tags.layout_version ~= layout_version then
-        render_targets(root, draft)
-        render_output(root, draft)
+        customizer.create(root.parent, event.player_index)
         return root
     end
-    return root, draft
+    return root, draft_for(event.player_index)
 end
 
 customizer.on_selection_changed = function(event)
@@ -723,8 +775,6 @@ customizer.on_selection_changed = function(event)
     if tags.action == "scope" then
         draft.scope = scopes[index]
         draft.target = nil
-        draft.query = ""
-        content_for(root)["randomizer-customizer-main"]["randomizer-customizer-selectors"]["randomizer-customizer-search"].text = ""
         render_targets(root, draft)
     elseif tags.action == "group-filter" then
         draft.group = tags.values[index] or ""
@@ -767,6 +817,8 @@ customizer.on_text_changed = function(event)
         refresh_exclusion_choices(event.element.parent, draft)
     elseif event.element.tags.action == "import-text" then
         draft.import_text = event.element.text
+        local actions = event.element.parent["randomizer-customizer-import-actions"]
+        actions["randomizer-customizer-import"].enabled = has_import_text(draft)
     end
     return true
 end
@@ -783,6 +835,7 @@ customizer.on_click = function(event)
         local prototype_choice = editor["randomizer-customizer-prototype-choice"]
         if prototype_choice ~= nil then
             selector = prototype_choice.elem_value ~= nil and "prototype/" .. prototype_choice.elem_type .. "/" .. prototype_choice.elem_value or nil
+            draft.exclusion_class = prototype_choice.elem_type
             draft.exclusion_value = prototype_choice.elem_value
         end
         if selector ~= nil then model.exclude(draft, model.exclusion_scope(draft), selector, true) end
@@ -797,8 +850,9 @@ customizer.on_click = function(event)
         render_editor(root, draft)
         render_output(root, draft)
     elseif action == "select-string" then
-        content["randomizer-customizer-output"].focus()
-        content["randomizer-customizer-output"].select_all()
+        local output = output_for(root)
+        output.focus()
+        output.select_all()
     elseif action == "toggle-import" then
         draft.import_open = not draft.import_open
         content["randomizer-customizer-import-panel"].visible = draft.import_open
@@ -812,6 +866,7 @@ customizer.on_click = function(event)
         render_editor(root, draft)
         render_output(root, draft)
     elseif action == "import" or action == "load-startup" then
+        if action == "import" and not has_import_text(draft) then return true end
         local source_text = action == "load-startup" and settings.startup["propertyrandomizer-overrides"].value or draft.import_text
         local ok, _, warnings = model.import(draft, source_text)
         if ok == true then
@@ -835,6 +890,7 @@ customizer.on_elem_changed = function(event)
     local root, draft = event_context(event)
     if draft == nil then return root ~= nil end
     if event.element.tags.action == "exclusion-prototype" then
+        draft.exclusion_class = event.element.elem_type
         draft.exclusion_value = event.element.elem_value
     end
     return true
@@ -848,8 +904,7 @@ customizer.refresh_translations = function(player_index)
     if root ~= nil then
         local draft = draft_for(player_index)
         if root.tags.layout_version ~= layout_version then
-            render_targets(root, draft)
-            render_output(root, draft)
+            customizer.create(pane, player_index)
             return
         end
         if draft.scope ~= "exclusions" and draft.query ~= "" then

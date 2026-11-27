@@ -237,11 +237,16 @@ customizer.create(pane, 1)
 locale_catalogue.gui(find(panel(1), "randomizer-customizer-flow"))
 assert(#pane.tabs == 3, "creating the tab again must be harmless")
 
+assert(storage.customizer_drafts[1].scope == "randomizations")
+assert(find(panel(1), "randomizer-customizer-scope").selected_index == 2)
+select(1, "randomizer-customizer-scope", 1)
 target(1, "setting/propertyrandomizer-logistic")
 select(1, "randomizer-customizer-field-variance", 3)
 assert(customization.resolve(customization.parse(exported(1)), "inserter_speed").variance == "small")
-select(1, "randomizer-customizer-scope", 2)
 write(1, "randomizer-customizer-search", "belt speed")
+assert(storage.customizer_drafts[1].target == nil)
+select(1, "randomizer-customizer-scope", 2)
+assert(find(panel(1), "randomizer-customizer-search").text == "belt speed")
 assert(storage.customizer_drafts[1].target == "belt_speed", "search matches readable randomization names")
 select(1, "randomizer-customizer-field-variance", 1)
 parsed = customization.parse(exported(1))
@@ -268,12 +273,25 @@ write(1, "randomizer-customizer-search", "this matches nothing")
 assert(storage.customizer_drafts[1].target == nil)
 assert(find(panel(1), "randomizer-customizer-controls") == nil)
 select(1, "randomizer-customizer-scope", 1)
-assert(storage.customizer_drafts[1].query == "" and storage.customizer_drafts[1].target ~= nil)
+assert(storage.customizer_drafts[1].query == "this matches nothing" and storage.customizer_drafts[1].target == nil)
+write(1, "randomizer-customizer-search", "")
+assert(storage.customizer_drafts[1].target ~= nil)
 
 click(1, "randomizer-customizer-toggle-import")
 assert(find(panel(1), "randomizer-customizer-import-panel").visible == true)
 local before_import = exported(1)
+local import_button = find(panel(1), "randomizer-customizer-import")
+assert(import_button.enabled == false and before_import ~= "")
+click(1, "randomizer-customizer-import")
+assert(exported(1) == before_import, "a blank import event must leave the draft intact")
+write(1, "randomizer-customizer-import-text", "ON:belt_speed")
+assert(import_button.enabled == true)
+write(1, "randomizer-customizer-import-text", " \t\n ")
+assert(import_button.enabled == false, "whitespace alone cannot be imported")
+click(1, "randomizer-customizer-import")
+assert(exported(1) == before_import)
 write(1, "randomizer-customizer-import-text", "PARAM:belt_speed.variance=3")
+assert(import_button.enabled == true, "nonblank input can be submitted for validation")
 click(1, "randomizer-customizer-import")
 assert(exported(1) == before_import, "invalid imports must retain the entire draft")
 assert(find(panel(1), "randomizer-customizer-status").visible == true)
@@ -287,8 +305,11 @@ click(1, "randomizer-customizer-select-string")
 assert(find(panel(1), "randomizer-customizer-output").focused == true and find(panel(1), "randomizer-customizer-output").all_selected == true)
 click(1, "randomizer-customizer-clear")
 assert(exported(1) == "SET:[fixture=example].value=3;RESET:[fixture=example].other", "clearing numerical overrides must preserve post-processing")
+write(1, "randomizer-customizer-import-text", "")
+assert(import_button.enabled == false)
 click(1, "randomizer-customizer-load-startup")
 assert(customization.resolve(customization.parse(exported(1)), "belt_speed").variance == "big")
+write(1, "randomizer-customizer-import-text", imported)
 assert(settings.startup["propertyrandomizer-overrides"].value == original, "editing must not change the running startup setting")
 local before_resize = exported(1)
 game.players[1].display_resolution = {
@@ -299,7 +320,10 @@ game.players[1].display_scale = 1.5
 handlers[defines.events.on_player_display_scale_changed]({player_index = 1})
 local customizer_root = find(panel(1), "randomizer-customizer-flow")
 assert(customizer_root.style.maximal_width > 0 and customizer_root.style.maximal_width < panel(1).style.maximal_width, "customizer must fit within the resized panel")
-assert(find(panel(1), "randomizer-customizer-scroll").style.maximal_height > 0, "small displays must keep the tab scrollable")
+local editor_scroll = find(panel(1), "randomizer-customizer-scroll")
+assert(customizer_root.style.maximal_height > 0 and editor_scroll.style.vertically_squashable)
+assert(find(editor_scroll, "randomizer-customizer-output") == nil, "scrolling the editor must leave the export visible")
+assert(find(customizer_root, "randomizer-customizer-select-string").parent == find(customizer_root, "randomizer-customizer-output").parent)
 assert(exported(1) == before_resize, "resizing must preserve the draft")
 
 -- Closing, reopening, destroying and rebuilding the tab all retain the draft.
@@ -314,6 +338,7 @@ handlers["randomizer-panel"]({player_index = 1})
 handlers["randomizer-panel"]({player_index = 1})
 assert(#pane.tabs == 3 and exported(1) == saved, "saved older panels get the new tab when reopened")
 assert(find(panel(1), "randomizer-customizer-import-text").text == imported)
+assert(find(panel(1), "randomizer-customizer-import").enabled == true, "rebuilding a saved draft enables its populated import field")
 handlers["randomizer-panel"]({player_index = 2})
 click(1, "randomizer-customizer-clear")
 assert(exported(2) == saved, "players must have independent drafts")
@@ -422,6 +447,7 @@ assert(not pcall(locale_catalogue.validate, "English regression"))
 assert(not pcall(locale_catalogue.validate, {"propertyrandomizer-customizer.missing"}))
 assert(not pcall(locale_catalogue.validate, {"propertyrandomizer-customizer.summary"}))
 
+write(1, "randomizer-customizer-search", "")
 prototypes.mod_data["propertyrandomizer-customizer-catalog"] = {
     data = {
         entries = {
@@ -616,4 +642,74 @@ handlers["randomizer-panel"]({player_index = 1})
 assert(old_panel.valid == false and panel(1) ~= old_panel, "legacy panels rebuild on reopening")
 assert(find(panel(1), "randomizer-info-page-choice").selected_index == 1)
 assert(storage.customizer_drafts[1] == saved_draft, "layout migration preserves customizer drafts")
+
+-- Recipe unlocks only consults recipe and technology exclusions, including for bulk selectors.
+do
+    local entries = prototypes.mod_data["propertyrandomizer-customizer-catalog"].data.entries
+    local function choose(name, value)
+        local choice = find(panel(1), "randomizer-customizer-" .. name)
+        for index, candidate in pairs(choice.tags.values) do
+            if candidate == value then
+                select(1, choice.name, index)
+                return
+            end
+        end
+        error("missing exclusion choice " .. value)
+    end
+    table.insert(entries, {
+        class = "recipe",
+        kind = "recipe",
+        name = "fixture-building",
+        group = "crafting",
+        subgroup = "parts",
+    })
+    table.insert(entries, {
+        class = "technology",
+        kind = "technology",
+        name = "fixture-research",
+    })
+    prototypes.recipe = {["fixture-building"] = {}}
+    local old_exclusion = "EXCLUDE:randomization/recipe_unlocks:prototype/entity/fixture-building"
+    write(1, "randomizer-customizer-import-text", old_exclusion)
+    click(1, "randomizer-customizer-import")
+    select(1, "randomizer-customizer-scope", 4)
+    choose("exclusion-kind", "prototype")
+    choose("exclusion-class", "entity")
+    local picker_name = "randomizer-customizer-prototype-choice"
+    find(panel(1), picker_name).elem_value = "fixture-building"
+    event(1, picker_name, defines.events.on_gui_elem_changed)
+
+    select(1, "randomizer-customizer-scope", 3)
+    write(1, "randomizer-customizer-search", "")
+    target(1, "recipe_unlocks")
+    local classes = find(panel(1), "randomizer-customizer-exclusion-class").tags.values
+    assert(table.concat(classes, ",") == "recipe,technology")
+    local picker = find(panel(1), picker_name)
+    assert(picker.elem_type == "recipe" and picker.elem_value == nil, "never reinterpret a same-name entity as a recipe")
+    assert(exported(1) == old_exclusion, "existing scoped exclusions survive editing")
+    picker.elem_value = "fixture-building"
+    event(1, picker_name, defines.events.on_gui_elem_changed)
+    click(1, "randomizer-customizer-exclude-selected")
+    choose("exclusion-class", "technology")
+    find(panel(1), picker_name).elem_value = "fixture-research"
+    event(1, picker_name, defines.events.on_gui_elem_changed)
+    click(1, "randomizer-customizer-exclude-selected")
+    local scoped = customization.parse(exported(1)).prototype_exclusions["randomization/recipe_unlocks"]
+    assert(scoped["prototype/recipe/fixture-building"] and scoped["prototype/technology/fixture-research"])
+    local expected_choices = {
+        type = "type/recipe,type/technology",
+        group = "group/crafting",
+        subgroup = "subgroup/parts",
+    }
+    for kind, expected in pairs(expected_choices) do
+        choose("exclusion-kind", kind)
+        write(1, "randomizer-customizer-exclusion-search", "")
+        local choices = find(panel(1), "randomizer-customizer-exclusion-choices").tags.values
+        assert(table.concat(choices, ",") == expected)
+    end
+    select(1, "randomizer-customizer-scope", 4)
+    choose("exclusion-kind", "prototype")
+    choose("exclusion-class", "entity")
+    assert(find(panel(1), picker_name).elem_type == "entity", "other scopes keep their full picker")
+end
 print("ok - customizer events, all target/value locales, import errors, translated search and persistence")
